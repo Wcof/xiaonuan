@@ -53,7 +53,7 @@ def install(home, units, node):
         print('Backup:', backup)
     integration = runtime / 'hermes-integration'
     integration.mkdir(parents=True, exist_ok=True, mode=0o700)
-    for name in ['__init__.py', 'analyze.mjs', 'maintenance.py']:
+    for name in ['__init__.py', 'companion.py', 'analyze.mjs', 'maintenance.py']:
         shutil.copy2(source / 'hermes-integration' / name, integration / name)
     shutil.copytree(dist, runtime / 'mcp-server/dist', dirs_exist_ok=True)
     (runtime / 'mcp-server/package.json').write_text('{"type":"module"}\n')

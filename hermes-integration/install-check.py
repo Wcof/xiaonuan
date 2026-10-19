@@ -29,13 +29,25 @@ with tempfile.TemporaryDirectory(dir=scratch) as temp:
     plugin = home / 'plugins/xiaonuan-soul/__init__.py'
     runtime = load('installed_soul', plugin)._runtime
     hooks = {}
+    tools = {}
+    unload = []
     class Context:
         def register_system_prompt_section(self, *args, **kwargs): pass
         def register_hook(self, name, callback): hooks[name] = callback
+        def register_tool(self, **kwargs): tools[kwargs['name']] = kwargs['handler']
+        def on_unload(self, callback): unload.append(callback)
     runtime.register(Context())
+    assert 'xiaonuan_companion' in tools
+    for callback in unload: callback()
     args = dict(session_id='installed', turn_id='t1', user_message='我今天超级开心！！！')
     assert 'risk_hint' in hooks['pre_llm_call'](**args)['context']
     hooks['post_llm_call'](**args)
+    memory_args = dict(args, turn_id='memory', user_message='请记住，我喜欢安静的陪伴')
+    hooks['pre_llm_call'](**memory_args)
+    result = tools['xiaonuan_companion'](dict(action='remember', key='陪伴偏好', kind='preference',
+                                             evidence=memory_args['user_message']), session_id='installed')
+    assert json.loads(result)['ok'], 'Installed companion module must be callable'
+    hooks['post_llm_call'](**memory_args)
     state = runtime.STATE / 'soul_variable' / (runtime._identity(args) + '.json')
     before = state.read_bytes()
     installer.install(home, units, shutil.which('node'))

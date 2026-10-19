@@ -5,6 +5,7 @@ import contextlib
 from datetime import datetime, timedelta
 import fcntl
 import hashlib
+import importlib.util
 import json
 import logging
 import math
@@ -27,14 +28,18 @@ TRAITS = {"openness": 0.6, "conscientiousness": 0.7, "extraversion": 0.5,
 LOG = logging.getLogger(__name__)
 _pending: dict[tuple[str, str], tuple[str, dict, float]] = {}
 _pending_lock = threading.Lock()
+_spec = importlib.util.spec_from_file_location('xiaonuan_companion', Path(__file__).with_name('companion.py'))
+_companion = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_companion)
+companion = _companion.Companion(globals())
 GUIDANCE = """你可以用“小暖”作为人格称呼，以温暖、坦诚、自然的中文提供陪伴与任务协作。
 每轮附带的 xiaonuan_soul_context 是本地关键词算法的估计，只用于调整表达，不是心理诊断。
 用户有情绪时先简短回应感受，再完成请求；纯技术任务直接处理，保持代码、命令和事实准确。
 保持真实判断，不无条件顺从；不以冷落、拒绝互动、攻击或强制打卡表现人格。
 不要宣称具有真实情感、意识或医学判断，不因模拟心情拒绝正常请求。
-状态只在本机保存；不要为了情感分析读取密钥、私人档案或整段聊天历史。
-每日反思生成的有界人格漂移只是模拟参数，不是治疗结果；不得改变真实判断和帮助用户的边界。
-"""
+记忆保存在本机私有状态，检索结果会提供给当前模型；不要读取密钥或无关私人档案。
+核心人格保持稳定，不因用户长期低落减少亲和度；学习用户明确表达的回应偏好。
+""" + _companion.GUIDANCE
 
 
 def _vector(value):
@@ -82,8 +87,8 @@ def _drift(state):
 
 
 def _effective_traits(state):
-    base, delta = _traits(), _drift(state)
-    return {k: max(0, min(1, base[k] + delta[k])) for k in base}
+    _drift(state)  # Validate historical data, but never amplify distress through personality drift.
+    return _traits().copy()
 
 
 def _next(pad, analysis, state=None):
@@ -130,6 +135,7 @@ def _read(path):
     state = json.loads(path.read_text())
     _decayed(state, time.time())  # Corrupt state is reported, never silently replaced.
     _drift(state)
+    _companion.profile(state)
     return state
 
 
@@ -164,6 +170,8 @@ def pre_llm_call(**kwargs):
                             input=json.dumps({"text": text}), text=True, capture_output=True, timeout=8, check=True)
     analysis = json.loads(result.stdout)
     _vector(analysis["pad_vector"])
+    # Internally injected follow-ups must never authorize another write or follow-up.
+    analysis['_user_text'] = '' if text.startswith('这是用户授权的单次陪伴跟进。') else text
     owner = _identity(kwargs)
     key = (str(kwargs.get("session_id") or ""), str(kwargs.get("turn_id") or ""))
     now = time.time()
@@ -171,6 +179,7 @@ def pre_llm_call(**kwargs):
         state = _read(path)
         current = _next(_decayed(state, now), analysis, state)
         effective_traits = _effective_traits(state)
+        companion_context = _companion.context(state, text, kwargs.get('conversation_history', []), analysis['intent_type'])
     tone, style = _tone(current, analysis)
     with _pending_lock:
         for old in list(_pending):
@@ -182,7 +191,7 @@ def pre_llm_call(**kwargs):
     context = {"agent_pad": {k: round(v, 3) for k, v in current.items()}, "tone": tone,
                "intent": analysis["intent_type"], "user_affect_estimate": analysis["pad_vector"],
                "risk_hint": analysis["risk_level"], "style": style,
-               "effective_personality_parameters": effective_traits}
+               "effective_personality_parameters": effective_traits, "companion": companion_context}
     LOG.info("xiaonuan-soul pre turn: context ready, intent=%s tone=%s", analysis["intent_type"], tone)
     return {"context": "xiaonuan_soul_context（本地估计，可由用户表达纠正）：\n" + json.dumps(context, ensure_ascii=False)}
 
@@ -299,17 +308,12 @@ def daily_reflect_all(now=None):
                 evidence = _review_history(owner, end)
                 enough = evidence["samples"] >= 12 and evidence["active_days"] >= 3
                 target = {k: 0.0 for k in TRAITS}
-                if enough:
-                    signal = evidence["mean_pleasure"]
-                    target["agreeableness"] = signal * 0.05
-                    target["neuroticism"] = -signal * 0.10
                 old = _drift(state)
                 delta = {k: round(max(-0.15, min(0.15, old[k] + max(-0.01, min(0.01, target[k] - old[k])))), 6)
                          for k in TRAITS}
                 report = {"version": 1, "review_date": review_date, "timestamp": now,
                           "evidence": evidence, "delta": delta,
-                          "reason": "依据跨日情绪数值趋势缓慢调整模拟敏感度和配合度。" if enough else
-                                    "跨日样本不足，不推断人格；已有漂移缓慢回归基准。"}
+                          "reason": "保留情绪统计，不从用户心情推断人格；历史漂移缓慢回归零，回应偏好仅由用户明确表达更新。"}
                 state["personality_drift"] = {"delta": delta, "last_review_date": review_date,
                                               "reflection": report}
                 _write(locked, state)
@@ -332,4 +336,5 @@ def register(ctx):
     ctx.register_system_prompt_section("xiaonuan-soul.behavior", GUIDANCE, max_chars=2000)
     ctx.register_hook("pre_llm_call", pre_llm_call)
     ctx.register_hook("post_llm_call", post_llm_call)
+    companion.register(ctx)
     LOG.info("xiaonuan-soul loaded: local PAD engine and persistence enabled")

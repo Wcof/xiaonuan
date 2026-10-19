@@ -11,7 +11,7 @@
 | `install.py --persona` | 生成人格 Markdown 包及 Cursor、Windsurf 规则文件 |
 | `install.py --mcp --no-run` | 安装并构建 MCP 服务 |
 | `mcp-server/dist/index.js` | 客户端通过标准输入／输出启动的 MCP 服务 |
-| `hermes-integration/` | 自动注入 PAD 上下文、回复后保存状态、衰减和每日模拟人格反思 |
+| `hermes-integration/` | PAD 上下文、私有陪伴记忆、回应偏好、授权跟进、衰减与每日反思 |
 
 规则文档是设计输入；实际启用的能力以调用入口为准。Hermes 通过原生插件接入情绪引擎，仅安装 Markdown 记忆技能不能自动启用这套流程。
 
@@ -25,7 +25,7 @@ npm ci
 npm test
 ```
 
-`npm test` 包括 TypeScript 构建、情绪案例、MCP 路径与隐私、生命周期、每日漂移、安装与维护入口检查。测试数据统一隔离在 `.tmp/soul-regression/`。
+`npm test` 包括 TypeScript 构建、情绪案例、MCP 路径与隐私、生命周期、每日反思、跨会话陪伴场景、安装与维护入口检查。测试数据统一隔离在 `.tmp/soul-regression/`。
 
 ## Hermes 安装与更新
 
@@ -54,6 +54,14 @@ systemctl --user list-timers xiaonuan-soul-reflection.timer
 
 运行机制见 `hermes-integration/README.md`。接入接口依据 [Hermes 官方生命周期文档](https://github.com/NousResearch/hermes-agent/blob/38880bd2f1e90dbc9a1aeec03af62539ee64719a/website/docs/user-guide/features/hooks.md)。
 
+## 陪伴功能
+
+Hermes 模型可通过 `xiaonuan_companion` 工具保存用户明确要求记住的经历、偏好和未完成事项，并查询、更正或遗忘。每轮注入最多 6 条相关记忆和最近 8 条对话的有限片段；当前请求优先于历史回应偏好。核心人格不随用户的负面情绪降低亲和度。
+
+例如：“请记住，我下周一有面试”“更正一下，面试改成周二”“忘掉面试这件事”“以后我难过时先听我说”。记忆写入以工具返回成功为准，不能只凭模型口头承诺判断。
+
+主动跟进是用户授权的单次联系，默认北京时间 22:00 至 08:00 免打扰，每人每天最多一次。它使用运行中的 Hermes 插件和原生消息注入接口，不依赖衰减定时器。宿主须支持 `register_tool`、`on_unload`、`inject_message`，启用该工具集，并在本插件配置中允许 `allow_gateway_injection: true`；安装器不会替用户修改权限配置。详细状态、取消方式及隐私边界见 [运行机制](hermes-integration/README.md)。
+
 ## MCP 与人格包
 
 MCP 客户端使用 `node` 启动本项目的 `mcp-server/dist/index.js` 绝对路径；不要把它当作网络监听服务。规则、数据和日志路径相对于项目根目录解析，不依赖客户端工作目录。
@@ -64,7 +72,7 @@ python3 install.py --persona
 python3 install.py --mcp --no-run
 ```
 
-MCP 的诊断日志不记录原始输入、下游回复或最终回复；网关默认将 JSONL 记忆摘要和轨迹中的原文移除。MCP 的 Markdown 记忆功能仍保存对话摘录，必须作为私有数据管理，不能据此认定已完成云端脱敏。Hermes Soul 运行链仅保存数值、模式与散列身份，不写原始对话。
+MCP 的诊断日志不记录原始输入、下游回复或最终回复；网关默认将 JSONL 记忆摘要和轨迹中的原文移除。MCP Markdown 记忆和 Hermes companion 状态包含私有原话，必须作为私有数据管理。Hermes 数值轨迹不写对话原文；陪伴记忆保存在本机，检索结果和最近对话片段会进入所配置模型的上下文，不能称为完全不出本机。跟进还保存宿主会话路由，不能公开分享状态文件。
 
 ## 文档与数据
 

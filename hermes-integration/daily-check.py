@@ -40,13 +40,13 @@ with tempfile.TemporaryDirectory(prefix='soul-daily-check-', dir=scratch) as tem
     tomorrow = now + timedelta(days=1)
     m.daily_reflect_all(tomorrow.timestamp())
     state = m._read(alice); drift = state['personality_drift']
-    assert drift['delta']['agreeableness'] == -0.01 and drift['delta']['neuroticism'] == 0.01
+    assert drift['delta']['agreeableness'] == 0 and drift['delta']['neuroticism'] == 0
     assert drift['reflection']['evidence']['samples'] == 12
     assert drift['reflection']['evidence']['active_days'] == 3
-    assert m._effective_traits(state)['neuroticism'] == 0.31
+    assert m._effective_traits(state)['neuroticism'] == 0.3
     analysis = {'intent_type': 'emotion', 'intervention': 'none', 'cognitive_hints': [],
                 'pad_vector': {'pleasure': -0.8, 'arousal': 0.8, 'dominance': 0.2}}
-    assert m._next(m.BASELINE, analysis, state)['pleasure'] < m._next(m.BASELINE, analysis)['pleasure']
+    assert m._next(m.BASELINE, analysis, state) == m._next(m.BASELINE, analysis)
     m._pending[('verify', 'persist-drift')] = ('alice', analysis, now.timestamp())
     m.post_llm_call(session_id='verify', turn_id='persist-drift')
     assert m._read(alice)['personality_drift'] == drift, 'Normal turns must retain the daily drift'
@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory(prefix='soul-daily-check-', dir=scratch) as tem
     next_day = tomorrow + timedelta(days=1)
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
         list(pool.map(m.daily_reflect_all, [next_day.timestamp()] * 2))
-    assert m._read(alice)['personality_drift']['delta']['neuroticism'] == 0.02
+    assert m._read(alice)['personality_drift']['delta']['neuroticism'] == 0
     for k in drift['delta']: drift['delta'][k] = 0.15 if k == 'neuroticism' else -0.15
     state['personality_drift'] = drift; m._write(alice, state)
     later = now + timedelta(days=40)
