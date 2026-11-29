@@ -1,0 +1,24 @@
+# Ortie 3.1.0. Samples only: register your own client and configure a secret store.
+# No token or private client secret belongs in this file. No implicit default.
+
+[accounts.outlook]
+client-id = "REGISTER_YOUR_MICROSOFT_PUBLIC_CLIENT"
+grant = "device"
+endpoints.device-authorization = "https://login.microsoftonline.com/common/oauth2/v2.0/devicecode"
+endpoints.token = "https://login.microsoftonline.com/common/oauth2/v2.0/token"
+scopes = ["offline_access", "https://graph.microsoft.com/Mail.Read"]
+storage.read.command = "exit 78"
+storage.write.command = "exit 78"
+
+[accounts.gmail]
+client-id = "REGISTER_YOUR_GOOGLE_DESKTOP_CLIENT"
+client-secret.command = "exit 78"
+grant = "authorization-code"
+extras.access_type = "offline"
+endpoints.authorization = "https://accounts.google.com/o/oauth2/v2/auth"
+endpoints.token = "https://oauth2.googleapis.com/token"
+endpoints.revocation = "https://oauth2.googleapis.com/revoke"
+endpoints.redirection = "http://127.0.0.1:8400"
+scopes = ["https://www.googleapis.com/auth/gmail.readonly"]
+storage.read.command = "exit 78"
+storage.write.command = "exit 78"

@@ -9,6 +9,7 @@ xiaonuan 是小暖人格与情绪交互工程。`mcp-server/` 是实现子模块
 - `init-persona.mjs`：新人格交互初始化，复用已构建的校验器，独占保存本地配置；不覆盖已有身份，不导入运行数据。安装工作流见 docs/installation.md。
 - `mcp-server/src/`：MCP 工具、资源与共享情绪算法。
 - `hermes-integration/`：Hermes 生命周期插件、安装器、维护程序与回归检查。
+- `hermes-integration/addons.py` 与 `config/hermes-addons.json`：分阶段安装宿主扩展；`hermes-integration/skills/` 仅放本项目维护的 Hermes skills，账号样例放对应 skill 的 `assets/`，操作说明放 `references/`。安装回执和凭据不进入源码。
 - `dsh-plugin/`：DeepSeek Harness Desktop 的 Hermes 日常对话入口、DSH 编程预设与只读生活台；目录规则见其 AGENTS.md。
 - `data/`、`mcp-server/gateway_data/`、`logs/`：运行数据，不能以测试替换或清空。
 - `docs/`：历史设计资料。当前使用入口以 README.md 为准。

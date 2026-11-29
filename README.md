@@ -15,6 +15,8 @@ DeepSeek Harness Desktop 提供“小暖 · Hermes 日常”和“小暖 · DSH 
 
 服务器预构建安装包为 `dist/xiaonuan-server-1.5.2.zip`，附 SHA-256 文件；安装方法见 [服务器安装包说明](docs/server-installation.md)。包内保留 AI 人格，使用者资料采用中性模板，不带本机私人资料、运行数据或凭据。解压后可运行 `python3 verify.py` 做离线检查，再由使用者安装到服务器。
 
+浏览器、搜索、文档和多账号邮箱按 [Hermes 扩展与两阶段初始化](docs/hermes-addons.md) 安装：`addons.py --part base` 准备基础能力，`--part accounts` 准备邮箱客户端与账号 skills。扩展安装器从当前源码运行，不包含在上述 `1.5.2` ZIP 中；邮箱账号仍需分别授权。
+
 ## 当前入口
 
 | 入口 | 用途 |
@@ -40,7 +42,7 @@ npm ci
 npm test
 ```
 
-`npm test` 包括 TypeScript 构建、情绪案例、MCP 路径与隐私、生命周期、每日反思、跨会话陪伴场景、安装与维护入口检查。测试数据统一隔离在 `.tmp/soul-regression/`。
+`npm test` 包括 TypeScript 构建、情绪案例、MCP 路径与隐私、生命周期、每日反思、跨会话陪伴场景、安装与维护入口检查，以及扩展安装器的重复执行、归档与失败保护检查。测试数据统一隔离在 `.tmp/soul-regression/`。
 
 ## DeepSeek Harness 插件
 
@@ -111,6 +113,7 @@ MCP 的诊断日志不记录原始输入、下游回复或最终回复；网关�
 - `ROADMAP.md`：当前进度、待办与验证记录。
 - `hermes-integration/README.md`：Soul 参数、状态路径、定时器与停用方法。
 - [安装与首次初始化](docs/installation.md)：私有安装、宿主缺失时的官方安装、新用户人格引导与数据隔离。
+- [Hermes 扩展与两阶段初始化](docs/hermes-addons.md)：基础能力、浏览器／文档、多供应商邮箱、账号授权、重复安装与调研依据。
 - `dsh-plugin/README.md`：DSH 版本要求、打包、安装、Hermes 连接与身份绑定及隐私边界。
 - [Desktop 渠道改造](docs/desktop-bridge-plan.md)：Hermes 主运行时、DSH 编程分工和验收边界。
 - [专业编程 CLI](docs/coding-cli.md)：同机工具选择、配置、原生执行与审批边界。

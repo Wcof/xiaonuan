@@ -6,6 +6,8 @@
 
 安装器支持 Linux／Ubuntu 的 systemd 模式和 macOS／Linux／Windows 的 portable 模式。portable 不创建计划任务，输出维护命令供管理员配置；下面的 systemctl 命令仅适用于 systemd。预构建服务器包、Windows 命令与运行边界见 [服务器安装包说明](server-installation.md)。
 
+Hermes 与小暖接入完成后，按 [Hermes 扩展与两阶段初始化](hermes-addons.md) 执行基础能力和邮箱账号两部分。该流程可重复运行，邮箱凭据与 OAuth 单独配置，不随源码或人格包迁移。
+
 ## 第一部分：从你的私有库安装小暖
 
 ### 1. 保留现有身份和数据

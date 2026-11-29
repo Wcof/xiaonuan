@@ -1,0 +1,54 @@
+# Himalaya 3.0.0 sample only. Copy only the accounts you own into a private file.
+# Replace addresses and secret commands before connecting. No account is default.
+
+[accounts.qq]
+email = "you@example.invalid"
+imap.server = "imaps://imap.qq.com:993"
+imap.id.auto = true
+imap.sasl.plain.username = "you@example.invalid"
+imap.sasl.plain.password.command = "exit 78"
+smtp.server = "smtps://smtp.qq.com:465"
+smtp.sasl.plain.username = "you@example.invalid"
+smtp.sasl.plain.password.command = "exit 78"
+
+[accounts.netease]
+email = "you@example.invalid"
+imap.server = "imaps://imap.163.com:993"
+imap.id.auto = true
+imap.sasl-ir = false
+imap.sasl.plain.username = "you@example.invalid"
+imap.sasl.plain.password.command = "exit 78"
+smtp.server = "smtps://smtp.163.com:465"
+smtp.sasl.plain.username = "you@example.invalid"
+smtp.sasl.plain.password.command = "exit 78"
+
+[accounts.imap]
+email = "you@example.invalid"
+imap.server = "imaps://imap.example.invalid:993"
+imap.sasl.plain.username = "you@example.invalid"
+imap.sasl.plain.password.command = "exit 78"
+smtp.server = "smtps://smtp.example.invalid:465"
+smtp.sasl.plain.username = "you@example.invalid"
+smtp.sasl.plain.password.command = "exit 78"
+
+[accounts.gmail]
+email = "you@example.invalid"
+imap.server = "imaps://imap.gmail.com:993"
+imap.sasl.plain.username = "you@example.invalid"
+imap.sasl.plain.password.command = "exit 78"
+smtp.server = "smtps://smtp.gmail.com:465"
+smtp.sasl.plain.username = "you@example.invalid"
+smtp.sasl.plain.password.command = "exit 78"
+mailbox.alias.sent = "[Gmail]/Sent Mail"
+mailbox.alias.drafts = "[Gmail]/Drafts"
+mailbox.alias.trash = "[Gmail]/Trash"
+
+[accounts.gmail-api]
+email = "you@example.invalid"
+gmail.user-id = "me"
+gmail.auth.token.command = "exit 78"
+
+[accounts.outlook]
+email = "you@example.invalid"
+msgraph.user-id = "me"
+msgraph.auth.token.command = "exit 78"

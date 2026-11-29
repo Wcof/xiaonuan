@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "hermes_commit": "2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19",
+  "base_skills": [
+    "pdf",
+    "microsoft-office",
+    "grounded-citations",
+    "blocked-page-recovery",
+    "document-to-action-items",
+    "meeting-action-items",
+    "weekly-review-planning",
+    "official/research/rss-feeds"
+  ],
+  "account_skills": ["google-workspace"],
+  "ortie": {
+    "version": "3.1.0",
+    "release": "https://github.com/pimalaya/ortie/releases/tag/v3.1.0",
+    "sha256": {
+      "aarch64-darwin": "da4f4948078777ca89b28ea32745e60299b5b096599f9b6d3461d6fe92de02db",
+      "x86_64-darwin": "3185af94e1a9af085fe2dd4fc9100b6d35e9dd86562a34495bdbb51769091ca2",
+      "aarch64-linux": "bd197bc0e5ecaddb3831cd2ec09c62a6657e4c0b262787c814bdb5512202f6b2",
+      "x86_64-linux": "2ea194ef3d83b992bca31171c1b7700c36dbaec90e9a9bd8c2cb84f3c8b83c60",
+      "x86_64-windows": "38ad31f1a349413669d25419d55f5ff2a78a180471be090d2e2b10846cc9b65d"
+    }
+  },
+  "himalaya": {
+    "version": "3.0.0",
+    "release": "https://github.com/pimalaya/himalaya/releases/tag/v3.0.0",
+    "sha256": {
+      "aarch64-darwin": "9668e824c7d518ce0db4f01a10aa2f6a8d6c631b03a4ad20c4aba58f19d85ccb",
+      "x86_64-darwin": "1e25542b573d23072b03cf24869ecf44daad33ed5813f8fd4d6f8ca905e3c882",
+      "aarch64-linux": "2045bb610f8c6829866a5f89f5e0e91606c3612c66533ff93c7eebbf36c1815f",
+      "x86_64-linux": "508514408465f03578b36d2c57e7ad5bbcfd023193931d7524a3a36664a2128b",
+      "x86_64-windows": "07c8dcd7d5b01788661d3a2cb23aa4d683b14ff737370dad230df1a98480c103"
+    }
+  }
+}
