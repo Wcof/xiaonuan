@@ -119,11 +119,37 @@ def install(home, units, node, service_mode='auto'):
     print('Installed:', plugin)
 
 
-if __name__ == '__main__':
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--home', type=Path, default=default_home())
     parser.add_argument('--units', type=Path, default=Path('~/.config/systemd/user'))
     parser.add_argument('--service-mode', choices=['auto', 'systemd', 'portable'], default='auto',
                         help='auto: generate systemd units on Linux; portable elsewhere. Never starts services.')
-    args = parser.parse_args()
-    install(args.home, args.units, shutil.which('node'), args.service_mode)
+    parser.add_argument('--addons', choices=['all', 'base', 'accounts', 'none'], default='all',
+                        help='Install the reviewed skills and dependencies (default: all); none updates only Soul.')
+    parser.add_argument('--hermes-source', type=Path, help='Hermes checkout; defaults to <home>/hermes-agent')
+    parser.add_argument('--hermes', help='Hermes executable; defaults to PATH or ~/.local/bin/hermes')
+    args = parser.parse_args(argv)
+    try:
+        if args.addons != 'none':
+            import addons
+            home = args.home.expanduser().resolve()
+            executable = args.hermes or shutil.which('hermes') or str(Path.home() / '.local/bin/hermes')
+            options = argparse.Namespace(part=args.addons, home=home,
+                                         source=args.hermes_source or home / 'hermes-agent',
+                                         hermes=executable, apply=False)
+            # Reject incompatible hosts before replacing any Soul files.
+            addons.install(options)
+        install(args.home, args.units, shutil.which('node'), args.service_mode)
+        if args.addons != 'none':
+            options.apply = True
+            addons.install(options)
+        print('Installation complete. Account authorization and service activation are separate steps.')
+        return 0
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        print(f'Installation stopped: {exc}\nCompleted steps are preserved; resolve the error and rerun.', file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

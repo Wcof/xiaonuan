@@ -167,17 +167,19 @@ def install(args) -> dict:
     commit = run(["git", "-C", source, "rev-parse", "HEAD"])
     if commit != manifest["hermes_commit"]:
         raise ValueError("Hermes revision differs from reviewed manifest; review compatibility first")
-    identifiers = manifest["base_skills" if args.part == "base" else "account_skills"]
+    base = args.part in ("base", "all")
+    accounts = args.part in ("accounts", "all")
+    identifiers = (manifest["base_skills"] if base else []) + (manifest["account_skills"] if accounts else [])
     skill_sources = []
     for identifier in identifiers:
         skill_sources.append(source_skill(source, identifier).parent.relative_to(source))
     run(["git", "-C", source, "diff", "--quiet", "HEAD", "--", *skill_sources,
          "hermes_cli", "tools", "pm", "pyproject.toml", "uv.lock"])
-    if args.part == "accounts":
+    if accounts:
         target_name()
     plan = {"part": args.part, "home": str(home), "source_commit": commit,
-            "skills": identifiers, "mail": args.part == "accounts",
-            "documents_environment": args.part == "base", "apply": args.apply}
+            "skills": identifiers, "mail": accounts,
+            "documents_environment": base, "apply": args.apply}
     print(json.dumps(plan, ensure_ascii=False, indent=2), flush=True)
     if not args.apply:
         return plan
@@ -200,7 +202,7 @@ def install(args) -> dict:
                 receipt["results"].append({"skill": identifier, "path": str(found[0]),
                                            "sha256": digest(found[0].read_bytes())})
                 print(f"Verified skill: {name}", flush=True)
-            if args.part == "base":
+            if base:
                 # PM resolves declared pins into an isolated side environment.
                 docs_python = run([cli, "pm", "environment", "documents", "--extra", "documents",
                                    "--extra", "documents-pdf"], env=env, timeout=900)
@@ -212,7 +214,7 @@ def install(args) -> dict:
                 # Package-manager operation is pinned and a no-op if already current.
                 run([cli, "pm", "install", "chromium"], env=env, timeout=900)
                 receipt["browser"] = "package_present; live_probe_required"
-            else:
+            if accounts:
                 receipt["mail"] = install_mail(home, manifest)
             receipt["status"] = "complete"
         except BaseException:
@@ -227,7 +229,7 @@ def install(args) -> dict:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--part", required=True, choices=("base", "accounts"))
+    parser.add_argument("--part", default="all", choices=("all", "base", "accounts"))
     parser.add_argument("--home", required=True)
     parser.add_argument("--source", required=True)
     parser.add_argument("--hermes", required=True)

@@ -7,6 +7,7 @@ import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -115,12 +116,79 @@ class AddonsChecks(unittest.TestCase):
         cli = self.root / "hermes"
         cli.write_bytes(b"not executed")
         manifest = json.loads(addons.MANIFEST.read_text())
-        for identifier in manifest["base_skills"]:
+        for identifier in manifest["base_skills"] + manifest["account_skills"]:
             path = source / ("optional-skills" if identifier.startswith("official/") else "skills")
             path /= identifier.removeprefix("official/") if identifier.startswith("official/") else "category/" + identifier
             path.mkdir(parents=True)
             (path / "SKILL.md").write_text(identifier)
         return home, source, cli, manifest
+
+    def test_all_installs_both_parts_and_rejects_bad_account_source_before_writes(self):
+        home, source, cli, manifest = self.prepare_host()
+        args = argparse.Namespace(home=home, source=source, hermes=cli, part="all", apply=True)
+        calls = []
+        def fake_run(argv, **kwargs):
+            calls.append(argv)
+            if argv[0] == "git":
+                return manifest["hermes_commit"] if "rev-parse" in argv else ""
+            if argv[1:3] == ["skills", "install"]:
+                target = home / "skills/category" / argv[3].rsplit("/", 1)[-1] / "SKILL.md"
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(argv[3])
+            if argv[1:3] == ["pm", "environment"]:
+                return sys.executable
+            return ""
+        with patch.object(addons, "run", side_effect=fake_run), patch.object(addons, "install_mail", return_value={"accounts": "pending_user_authorization"}) as mail, contextlib.redirect_stdout(io.StringIO()):
+            receipt = addons.install(args)
+            self.assertEqual(receipt['status'], 'complete')
+            self.assertEqual(len(receipt['results']), len(manifest['base_skills']) + len(manifest['account_skills']))
+            self.assertEqual(receipt['documents_python'], sys.executable)
+            mail.assert_called_once()
+            self.assertTrue(any(argv[1:4] == ['pm', 'install', 'chromium'] for argv in calls))
+        self.assertEqual((home / 'state/private.json').read_bytes(), b'private-state')
+        # The all-parts preflight must fail before even installing the base skills.
+        account_source = addons.source_skill(source, manifest['account_skills'][0])
+        account_source.unlink()
+        calls.clear()
+        with patch.object(addons, 'run', side_effect=fake_run):
+            with self.assertRaisesRegex(ValueError, 'missing'):
+                addons.install(args)
+        self.assertFalse(any(argv[1:3] == ['skills', 'install'] for argv in calls))
+
+    def test_main_install_defaults_to_all_and_preserves_failure_status(self):
+        from unittest.mock import Mock
+        sys.path.insert(0, str(ROOT / 'hermes-integration'))
+        self.addCleanup(lambda: sys.path.remove(str(ROOT / 'hermes-integration')))
+        spec = importlib.util.spec_from_file_location('addons_entry_check', ROOT / 'hermes-integration/install.py')
+        installer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(installer)
+        events = []
+        fake_addons = Mock()
+        fake_addons.install.side_effect = lambda options: events.append(('addons', options.part, options.apply))
+        with patch.dict(sys.modules, {'addons': fake_addons}), patch.object(installer, 'install', side_effect=lambda *args: events.append(('soul',))), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(installer.main(['--home', str(self.root), '--service-mode', 'portable']), 0)
+            self.assertEqual(events, [('addons', 'all', False), ('soul',), ('addons', 'all', True)])
+            events.clear()
+            self.assertEqual(installer.main(['--addons', 'none']), 0)
+            self.assertEqual(events, [('soul',)])
+            events.clear()
+            fake_addons.install.side_effect = ValueError('incompatible source')
+            self.assertEqual(installer.main([]), 1)
+            self.assertEqual(events, [], 'Bad host must fail before Soul installation')
+            fake_addons.install.side_effect = [None, RuntimeError('download failed')]
+            self.assertEqual(installer.main([]), 1)
+            self.assertEqual(events, [('soul',)], 'Partial installation must not be reported as success')
+
+    def test_root_entry_forwards_without_yaml_and_does_not_hide_failure(self):
+        command = [sys.executable, '-S', str(ROOT / 'install.py'), '--hermes']
+        help_result = subprocess.run([*command, '--help'], capture_output=True, text=True)
+        self.assertEqual(help_result.returncode, 0)
+        self.assertIn('--addons', help_result.stdout)
+        missing = self.root / 'unconfigured-home'
+        failed = subprocess.run([*command, '--home', str(missing)], capture_output=True, text=True)
+        self.assertEqual(failed.returncode, 1)
+        self.assertIn('existing configured Hermes', failed.stderr)
+        self.assertFalse(missing.exists())
 
     def test_plan_no_writes_revision_guard_and_partial_failure(self):
         home, source, cli, manifest = self.prepare_host()

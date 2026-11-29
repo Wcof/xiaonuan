@@ -7,6 +7,7 @@
 ║    pip3 install -r requirements.txt             # 安装依赖       ║
 ║    python3 install.py                           # 交互式安装     ║
 ║    python3 install.py --persona                 # 仅生成人格包   ║
+║    python3 install.py --hermes                  # 小暖与扩展清单 ║
 ║    python3 install.py --mcp                     # 安装并启动 MCP  ║
 ║    python3 install.py --mcp --no-run            # 仅安装 MCP     ║
 ║    python3 install.py --mcp --log <path>        # 启动并记录日志 ║
@@ -21,13 +22,6 @@ from typing import Optional
 import os
 from pathlib import Path
 from datetime import datetime
-
-try:
-    import yaml
-except ImportError:
-    print("❌ 缺少依赖：PyYAML")
-    print("请运行：pip3 install -r requirements.txt")
-    sys.exit(1)
 
 # 项目根目录
 PROJECT_ROOT = Path(__file__).parent
@@ -44,16 +38,21 @@ def show_menu():
     print("请选择安装方式：\n")
     print("1. 生成人格包（通用，支持所有工具）")
     print("2. MCP 服务（安装并启动）")
+    print("3. Hermes 小暖插件与基础／邮箱 skills（不启动服务）")
     print("0. 退出\n")
 
     while True:
-        choice = input("请输入选项 [0-2]: ").strip()
-        if choice in ["0", "1", "2"]:
+        choice = input("请输入选项 [0-3]: ").strip()
+        if choice in ["0", "1", "2", "3"]:
             return choice
         print("❌ 无效选项，请重新输入")
 
 def load_config():
     """加载配置文件"""
+    try:
+        import yaml
+    except ImportError:
+        raise SystemExit('缺少 PyYAML；请运行 pip3 install -r requirements.txt。Hermes 安装不需要此依赖。')
     config = {}
     config_dir = PROJECT_ROOT / "config"
 
@@ -275,7 +274,14 @@ def update_trae_config():
         return False
 
 def main():
+    # Hermes owns these options and needs no PyYAML or local persona-package writes.
+    if '--hermes' in sys.argv[1:]:
+        import subprocess
+        forwarded = sys.argv[1:].copy()
+        forwarded.remove('--hermes')
+        raise SystemExit(subprocess.call([sys.executable, str(PROJECT_ROOT / 'hermes-integration/install.py'), *forwarded]))
     parser = argparse.ArgumentParser(description='李小暖人格插件安装脚本')
+    parser.add_argument('--hermes', action='store_true', help='安装 Hermes 小暖插件与扩展；后续参数透传，--hermes --help 查看')
     parser.add_argument('--persona', action='store_true', help='仅生成人格包')
     parser.add_argument('--mcp', action='store_true', help='安装并启动 MCP 服务')
     parser.add_argument('--no-run', action='store_true', help='仅安装，不启动 MCP')
@@ -284,12 +290,9 @@ def main():
 
     args = parser.parse_args()
 
-    # 加载配置
-    config = load_config()
-
     # 命令行参数模式
     if args.persona:
-        generate_persona_package(config)
+        generate_persona_package(load_config())
         return
 
     if args.mcp:
@@ -307,9 +310,12 @@ def main():
         return
 
     if choice == "1":
-        generate_persona_package(config)
+        generate_persona_package(load_config())
     elif choice == "2":
         install_mcp()
+    elif choice == "3":
+        import subprocess
+        raise SystemExit(subprocess.call([sys.executable, str(PROJECT_ROOT / 'hermes-integration/install.py')]))
 
 if __name__ == "__main__":
     main()

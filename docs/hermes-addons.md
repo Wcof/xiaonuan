@@ -1,6 +1,6 @@
-# Hermes 扩展与两阶段初始化
+# Hermes 扩展清单与初始化
 
-Hermes 已内置浏览器、联网搜索、终端、skills 和定时任务入口。小暖继续作为人格与私人记忆插件；日常能力通过宿主原生工具和按需加载的 skills 扩展。本项目的 `hermes-integration/addons.py` 将可重复安装拆成基础能力、邮箱与账号能力两部分。
+Hermes 已内置浏览器、联网搜索、终端、skills 和定时任务入口。小暖继续作为人格与私人记忆插件；日常能力通过宿主原生工具和按需加载的 skills 扩展。项目安装默认一次执行基础、账号两部分，清单唯一来源为 `config/hermes-addons.json`；`hermes-integration/addons.py` 也保留分阶段安装入口。
 
 调研与服务器核验日期：2026-11-29。清单固定于已核验的 Hermes `0.23.0` 提交 `2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19`，不是“任意最新版都兼容”的承诺。宿主升级后应重新审核清单与安装接口，安装器遇到其他提交会停止；不要直接修改版本门槛绕过检查。
 
@@ -17,8 +17,14 @@ Hermes 已内置浏览器、联网搜索、终端、skills 和定时任务入口
 | RSS 信息订阅 | `official/research/rss-feeds` | 已安装，实际 RSS 拉取验证通过 |
 | QQ、163、其他 IMAP、Gmail、Outlook／Microsoft 365 | Himalaya `3.0.0`、Ortie `3.1.0` 与本项目 `xiaonuan-mail` | 客户端及六种账号配置样例已验证；真实账号待分别授权 |
 | Google 日历、Drive、Docs、Sheets | 官方 `google-workspace` skill | 已安装说明与脚本；额外依赖、服务选择和 OAuth 按需完成 |
+| Hermes 使用与配置 | `hermes-agent` | 纳入重建清单，不依赖宿主恰好已经预装 |
+| 写作润色、地图与论文检索 | `humanizer`、`maps`、`arxiv` | 原服务器已有，纳入重建清单 |
+| 架构表达、定位问题与代码质量 | `architecture-diagram`、`systematic-debugging`、`requesting-code-review`、`test-driven-development`、`spike` | 原服务器已有；不安装专业 CLI 或修改编程执行路由 |
+| 决策前收集缺失信息 | `official/productivity/decision-questionnaire` | 生成交给相关人员填写的问卷，不自动发送 |
+| 收件箱分级与回复草稿 | `email-inbox-triage` | 工作流使用 `xiaonuan-mail` 或已授权的 Google Workspace 连接器；不使用旧版 Himalaya 命令 |
+| 价格、库存与公司动态监测 | `product-price-monitor`、`competitor-news-monitor` | 安装操作说明；用户指定对象、频率和目的地后才建立任务 |
 
-共增加 10 个 skills：基础部分 8 个，账号部分 2 个。实际服务器原有 9 个，安装后启用 19 个。Skill 是按需加载的操作说明与脚本，不能单凭出现在列表中就认定外部服务已连接。
+完整清单为 23 个 skills：基础部分 20 个，账号部分 3 个（含本项目 `xiaonuan-mail`）。第二轮新增 4 项，同时将服务器原有 9 项纳入可重建清单。这里的“基础”是小暖项目的推荐组合，不表示每个 Hermes 使用者都必须安装。Skill 是按需加载的操作说明与脚本，不能单凭出现在列表中就认定外部服务已连接。
 
 查阅官方插件目录和社区精选列表后，以下能力保留为按需候选，不加入默认初始化：
 
@@ -32,13 +38,31 @@ Hermes 已内置浏览器、联网搜索、终端、skills 和定时任务入口
 
 社区列表用于发现候选，列表里的成熟度标签不是本项目的验收结论。没有按热度批量安装全部插件。
 
+## 一次安装：手动或交给 AI
+
+源码完成构建后，在目标服务器的项目根目录运行：
+
+```bash
+python3 install.py --hermes
+```
+
+等价底层入口是 `python3 hermes-integration/install.py`。默认先校验全部扩展所需的宿主版本与来源，再安装小暖插件和全部 skills／依赖；不自动登录邮箱、启用插件或重启服务。跨平台服务参数沿用 `--service-mode portable`／`systemd`，显式 home 使用 `--home /absolute/hermes/home`；源码位置用 `--hermes-source` 指定，CLI 位置在底层入口使用 `--hermes` 指定。
+
+`node init-persona.mjs` 只创建独立人格，完成后会打印上述接入指引；在目标服务器接入时自动安装清单。已有自己的人格时不必重新运行人格初始化。根目录交互式 `python3 install.py` 选择 `3` 也执行同一安装链。
+
+给 AI 的初始化指令：
+
+> 在我指定的服务器检查现有 Hermes home、源码和 CLI，按本项目的安装手册构建并验证小暖，再运行 Hermes 安装入口；默认按 config/hermes-addons.json 一次安装基础和账号能力。保留已有身份、模型和私人数据，不重新初始化现有人格。宿主版本不兼容或某一步失败时停止并报告，不能跳过校验后声称全部完成。邮箱和第三方账号由我分别授权，监测任务等我指定对象后再创建；不在开发电脑安装这些服务。
+
+仅更新小暖插件、不处理扩展时，显式使用 `python3 hermes-integration/install.py --addons none`。若只想补齐扩展而不更新插件，使用下述 `addons.py --part all` 或分阶段命令。
+
 ## 执行前提
 
 - 只在准备运行 Hermes 的目标机器执行，以 Hermes 的同一用户身份运行。
 - 已有可用的 Hermes home、源码 checkout、CLI，以及 Python 3.9+ 和 Git。
-- 下述命令从本项目源码根目录执行。`dist/xiaonuan-server-1.5.2.zip` 是 Soul 运行包，不含本次扩展安装器；不要在旧包目录寻找该脚本。
+- 下述命令从本项目源码根目录或 `xiaonuan-server-1.5.3` 解压根目录执行。`1.5.3` ZIP 包含完整扩展清单、安装器及邮箱 skill；旧 `1.5.2` ZIP 不含这些文件。
 - 默认 Unix home 为 `$HOME/.hermes`；如果 Hermes 的实际源码或 CLI 不在示例位置，替换 `--source`、`--hermes`。安装器显式使用 `--home`，不会按当前目录猜测数据位置。
-- 两部分都可以单独执行；去掉 `--apply` 只检查前提并打印计划，不写入宿主。
+- 两部分都可以单独执行，`--part all` 一次执行两部分（也是 `addons.py` 的默认值）；去掉 `--apply` 只检查前提并打印计划，不写入宿主。该预览开关只适用于 `addons.py`。
 
 ## 第一部分：基础能力
 
@@ -64,7 +88,7 @@ python3 hermes-integration/addons.py --part accounts \
   --hermes "$HERMES_BIN" --apply
 ```
 
-这部分安装 `google-workspace`、`xiaonuan-mail` 以及独立版本目录中的 Himalaya 和 Ortie。二进制按 `config/hermes-addons.json` 的 SHA-256 校验，不安装全局包、不修改 shell PATH。下载归档中的其他路径和链接不被解包。
+这部分安装 `google-workspace`、`email-inbox-triage`、`xiaonuan-mail` 以及独立版本目录中的 Himalaya 和 Ortie。二进制按 `config/hermes-addons.json` 的 SHA-256 校验，不安装全局包、不修改 shell PATH。下载归档中的其他路径和链接不被解包。
 
 | 内容 | 目标位置，相对于 Hermes home |
 | --- | --- |
@@ -111,9 +135,9 @@ python hermes-integration/addons.py --part accounts --home $hermesHome --source 
 
 ## 本次验证范围
 
-已确认：两部分真实安装和重复执行成功；19 个 skills 保持启用；邮箱二进制重复执行报告 `present`；浏览器真实打开页面、原生联网搜索、RSS 拉取、四类文档创建及回读通过。邮箱使用合成 Maildir 邮件验证列举、搜索、阅读，阅读后仍未读；六种账号样例与两种 OAuth 样例均可被实际客户端解析。既有模型配置、环境文件、SOUL 与私人状态的哈希保持一致，网关与微信连接正常。
+已确认：两部分真实安装和重复执行成功，扩展清单补齐后共 23 个 skills 启用；邮箱二进制重复执行报告 `present`；浏览器真实打开页面、原生联网搜索、RSS 拉取、四类文档创建及回读通过。邮箱使用合成 Maildir 邮件验证列举、搜索、阅读，阅读后仍未读；六种账号样例与两种 OAuth 样例均可被实际客户端解析。既有模型配置、环境文件、SOUL 与私人状态的哈希保持一致，网关与微信连接正常。
 
-未验证：真实邮箱登录、邮件收发、Google Workspace OAuth、Office 页面渲染，以及 macOS／Windows 实机安装。没有发送邮件或微信测试消息。桌面／专业编程 CLI 的已有联调限制见项目 `ROADMAP.md`。
+未验证：真实邮箱登录、邮件收发、Google Workspace OAuth、Office 页面渲染、监测任务实际周期执行，以及 macOS／Windows 实机安装。没有创建价格／公司监测任务或发送邮件、微信测试消息。新增操作型 skills 已核对内容和实际安装路径，不把“已安装”当作真实模型已完成所有业务场景。桌面／专业编程 CLI 的已有联调限制见项目 `ROADMAP.md`。
 
 ## 调研来源
 
@@ -121,6 +145,10 @@ python hermes-integration/addons.py --part accounts --home $hermesHome --source 
 
 - [Hermes 官方浏览器说明](https://hermes-agent.nousresearch.com/docs/user-guide/features/browser/)
 - [固定宿主源码与 skills](https://github.com/NousResearch/hermes-agent/tree/2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19)
+- [收件箱分级工作流](https://github.com/NousResearch/hermes-agent/blob/2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19/skills/email/email-inbox-triage/SKILL.md)
+- [决策问卷](https://github.com/NousResearch/hermes-agent/blob/2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19/optional-skills/productivity/decision-questionnaire/SKILL.md)
+- [价格监测](https://github.com/NousResearch/hermes-agent/blob/2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19/skills/productivity/product-price-monitor/SKILL.md)
+- [公司动态监测](https://github.com/NousResearch/hermes-agent/blob/2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19/skills/research/competitor-news-monitor/SKILL.md)
 - [Hermes 官方插件集合](https://github.com/NousResearch/hermes-official-plugins)
 - [Himalaya 3.0.0 发行说明](https://github.com/pimalaya/himalaya/releases/tag/v3.0.0)
 - [Himalaya 3 迁移说明](https://github.com/pimalaya/himalaya/blob/v3.0.0/MIGRATION.md)

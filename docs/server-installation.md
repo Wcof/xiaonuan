@@ -1,8 +1,8 @@
 # 服务器安装包说明
 
-浏览器、文档、RSS 和多账号邮箱通过源码中的独立扩展安装器提供，按 [Hermes 扩展与两阶段初始化](hermes-addons.md) 执行；下述 `1.5.2` Soul ZIP 不包含该安装器。
+浏览器、文档、RSS、多账号邮箱和默认 skills 已随 `1.5.3` 打包，安装入口默认一次安装完整清单。范围、依赖和 AI 初始化指令见 [Hermes 扩展清单与初始化](hermes-addons.md)。
 
-交付物为 `xiaonuan-server-1.5.2.zip`，内含预构建 Hermes Soul 插件及共享情绪引擎、人格初始化和离线检查。保留小暖的 AI 人格，使用者资料采用中性模板；不含维护者 `master` 资料、密钥、对话、状态、日志、Git 历史或 node_modules。可选 Desktop 包为 `dsh-xiaonuan-0.2.0.tgz`，两者分别安装。
+交付物为 `xiaonuan-server-1.5.3.zip`，内含预构建 Hermes Soul 插件及共享情绪引擎、人格初始化、扩展清单与离线检查。保留小暖的 AI 人格，使用者资料采用中性模板；不含维护者 `master` 资料、密钥、对话、状态、日志、Git 历史或 node_modules。可选 Desktop 包为 `dsh-xiaonuan-0.2.0.tgz`，两者分别安装。
 
 安装代码不等于迁移私人身份：新服务器没有自动获得你的姓名、旧对话或本机记忆。本人私聊可通过明确的“请记住……”建立资料，再重开会话验证；迁移旧资料须先确定来源、目标身份和范围，不能将 `master` 放入所有会话共享的系统提示。`/new` 不删除已保存的插件记忆。
 
@@ -16,13 +16,15 @@ Linux／Ubuntu、macOS、Windows 都有对应路径与锁实现。Windows 的数
 
 ## 解压与离线检查
 
-将 ZIP 和 `.sha256` 上传到服务器，校验下载完整性并解压到自己的目录。此校验不是发行签名。进入解压的 `xiaonuan-server-1.5.2` 目录，执行：
+将 ZIP 和 `.sha256` 上传到服务器，校验下载完整性并解压到自己的目录。此校验不是发行签名。进入解压的 `xiaonuan-server-1.5.3` 目录，执行：
 
 ```bash
 python3 verify.py
 ```
 
 Windows 使用 Hermes 所在 Python 的 `python verify.py`。脚本核对包文件哈希、Python／Node 版本、时区及人格解析，不启动宿主或编程 CLI。安装包已经预构建，不需要在服务器执行 `npm ci`。
+
+默认扩展安装需要网络及已核验的 Hermes 源码版本；包不内置 Chromium、文档依赖或邮箱二进制。只更新 Soul 或离线安装运行代码时使用 `--addons none`，扩展之后单独安装；不能把离线预检通过解释为扩展已安装。
 
 想创建自己的伙伴或设置使用者称呼时，运行 `node init-persona.mjs`；未初始化则沿用包内小暖人格和中性称呼。已存在 `config/persona.local.json` 时向导不会覆盖。新增该文件不改变原始包文件哈希。
 

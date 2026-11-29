@@ -6,7 +6,7 @@
 
 安装器支持 Linux／Ubuntu 的 systemd 模式和 macOS／Linux／Windows 的 portable 模式。portable 不创建计划任务，输出维护命令供管理员配置；下面的 systemctl 命令仅适用于 systemd。预构建服务器包、Windows 命令与运行边界见 [服务器安装包说明](server-installation.md)。
 
-Hermes 与小暖接入完成后，按 [Hermes 扩展与两阶段初始化](hermes-addons.md) 执行基础能力和邮箱账号两部分。该流程可重复运行，邮箱凭据与 OAuth 单独配置，不随源码或人格包迁移。
+Hermes 安装入口默认按 [扩展清单](hermes-addons.md) 一次准备基础和邮箱账号两部分，无需安装完再逐个补 skill。根 `python3 install.py --hermes` 与 `python3 hermes-integration/install.py` 使用相同流程；`--addons none` 仅更新小暖。邮箱凭据与 OAuth 单独配置，不随源码或人格包迁移。
 
 ## 第一部分：从你的私有库安装小暖
 
@@ -18,7 +18,7 @@ Hermes 与小暖接入完成后，按 [Hermes 扩展与两阶段初始化](herme
 
 可以把以下指令交给负责安装的 AI：
 
-> 在这台 Linux／NAS／WSL2 主机上安装此私有仓库中的小暖。先检查 Hermes 是否存在，以及当前 HERMES_HOME 和插件接口；已有宿主则使用现有安装，不重复下载或改写核心源码。缺少 Hermes 时从官方安装入口安装，再由我完成模型认证。沿用我的现有人格和状态，构建并测试本项目，安装并启用 xiaonuan-soul，按当前宿主的实际运行方式重启并验证。不要初始化新人格、清空记忆或向外部平台发送测试消息。
+> 在这台 Linux／NAS／WSL2 主机上安装此私有仓库中的小暖。先检查 Hermes 是否存在，以及当前 HERMES_HOME 和插件接口；已有宿主则使用现有安装，不重复下载或改写核心源码。缺少 Hermes 时从官方安装入口安装，再由我完成模型认证，并核对扩展清单的固定版本要求。沿用我的现有人格和状态，构建并测试本项目，通过默认安装入口按 config/hermes-addons.json 一次准备所有基础和账号 skills，再启用 xiaonuan-soul，按当前宿主的实际运行方式重启并验证。邮箱账号由我分别授权，不创建未指定的监测任务。不要初始化新人格、清空记忆或向外部平台发送测试消息。
 
 这段指令是实际部署时的操作授权。本手册的更新本身不会在当前机器安装宿主或启动服务。
 

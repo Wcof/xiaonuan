@@ -1,6 +1,8 @@
 # Hermes Soul 运行机制
 
-本目录复用项目的 TypeScript 情绪算法，通过 Hermes 原生生命周期接入。私有安装、新宿主下载及新用户人格引导见 [安装手册](../docs/installation.md)；预构建包见 [服务器安装](../docs/server-installation.md)。Python 实现采用标准库；系统需提供 IANA 时区数据。Hermes Soul 当前版本为 `1.5.2`，Hermes 是日常对话、私人记忆和自主活动的主运行时；DSH 是可选编程和日常入口。
+本目录复用项目的 TypeScript 情绪算法，通过 Hermes 原生生命周期接入。私有安装、新宿主下载及新用户人格引导见 [安装手册](../docs/installation.md)；预构建包见 [服务器安装](../docs/server-installation.md)。Python 实现采用标准库；系统需提供 IANA 时区数据。Hermes Soul 当前版本为 `1.5.3`，Hermes 是日常对话、私人记忆和自主活动的主运行时；DSH 是可选编程和日常入口。
+
+安装 CLI 默认同时准备 [扩展清单](../docs/hermes-addons.md) 的基础与账号能力；`--addons none` 只更新 Soul。此变更属于安装流程，既有运行钩子与私人记忆格式不变。
 
 人格段落在配置 JSON 前明确给出助手名字、昵称和角色，并区分 Hermes 执行宿主及底层模型来源。更新插件后，新会话才读取新的固定段落；在微信发送 `/new` 后用“你是谁”验证。自我介绍采用配置身份，明确询问模型与供应商时保持真实；不会改写宿主 `SOUL.md`。
 

@@ -7,10 +7,10 @@ import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '1.5.2'
+VERSION = '1.5.3'
 MODULES = ['__init__.py', 'analyze.mjs', 'coding.py', 'companion.py', 'host-check.py',
            'identity-admin.py', 'identity_binding.py', 'install.py', 'life-admin.py',
-           'life.py', 'maintenance.py', 'memory.py', 'outbox.py', 'plugin.yaml', 'portable.py']
+           'life.py', 'maintenance.py', 'memory.py', 'outbox.py', 'plugin.yaml', 'portable.py', 'addons.py']
 
 
 def build():
@@ -27,11 +27,27 @@ def build():
         if path.is_symlink(): raise ValueError('symlink_build_artifact')
         files[path.relative_to(ROOT).as_posix()] = path.read_bytes()
     files['mcp-server/package.json'] = b'{"type":"module"}\n'
-    for name in ['coding.example.json', 'life.example.json', 'persona.example.json']:
+    for name in ['coding.example.json', 'life.example.json', 'persona.example.json', 'hermes-addons.json']:
         files['config/' + name] = (ROOT / 'config' / name).read_bytes()
     files['config/persona.json'] = (json.dumps(persona, ensure_ascii=False, indent=2) + '\n').encode()
     files['init-persona.mjs'] = (ROOT / 'init-persona.mjs').read_bytes()
-    files['INSTALL.md'] = (ROOT / 'docs/server-installation.md').read_bytes()
+    files['install.py'] = (
+        '"""Install the packaged Hermes plugin and reviewed addons."""\n'
+        'import runpy\nimport sys\nfrom pathlib import Path\n'
+        'if "--hermes" in sys.argv[1:]: sys.argv.remove("--hermes")\n'
+        'folder = Path(__file__).resolve().parent / "hermes-integration"\n'
+        'sys.path.insert(0, str(folder))\n'
+        'runpy.run_path(str(folder / "install.py"), run_name="__main__")\n'
+    ).encode()
+    for path in sorted((ROOT / 'hermes-integration/skills/xiaonuan-mail').rglob('*')):
+        if path.is_file():
+            if path.is_symlink(): raise ValueError('symlink_skill_artifact')
+            files[path.relative_to(ROOT).as_posix()] = path.read_bytes()
+    # Keep the documentation's relative links valid in the standalone package.
+    for name in ['server-installation.md', 'hermes-addons.md', 'coding-cli.md']:
+        files['docs/' + name] = (ROOT / 'docs' / name).read_bytes()
+    files['INSTALL.md'] = (ROOT / 'docs/server-installation.md').read_bytes().replace(
+        b'](hermes-addons.md)', b'](docs/hermes-addons.md)')
     files['CODING.md'] = (ROOT / 'docs/coding-cli.md').read_bytes()
     files['DESKTOP.md'] = (ROOT / 'dsh-plugin/README.md').read_bytes()
     files['verify.py'] = (ROOT / 'hermes-integration/verify-release.py').read_bytes()

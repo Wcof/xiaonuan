@@ -70,7 +70,7 @@ export async function initializePersona(root, input = process.stdin, output = pr
       // Atomic publication with exclusive destination: concurrent setup cannot replace an identity.
       await link(temporary, target);
     } finally { await unlink(temporary); }
-    output.write(`已保存：${target}\n接下来按安装手册接入 Hermes；现有运行实例需重新安装才采用新人格。\n`);
+    output.write(`已保存：${target}\n接下来在目标服务器运行 python3 hermes-integration/install.py；默认一并安装基础和邮箱 skills，账号授权单独完成。\n现有运行实例需重新安装才采用新人格；此人格初始化不会在当前电脑安装 Hermes 或扩展。\n`);
     return target;
   } finally { lines.close(); }
 }

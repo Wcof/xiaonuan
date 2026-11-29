@@ -13,9 +13,9 @@ Hermes 是主运行时，负责日常对话、私人记忆、能力执行和自�
 
 DeepSeek Harness Desktop 提供“小暖 · Hermes 日常”和“小暖 · DSH 编程”两个预设：前者将当前文本交给 Hermes，后者使用 DSH 模型和编程工具。用户明确选择执行入口，不按关键词切换预设；DSH 不创建第二套私人记忆或自主循环。Hermes 安装无需同时安装 DSH。
 
-服务器预构建安装包为 `dist/xiaonuan-server-1.5.2.zip`，附 SHA-256 文件；安装方法见 [服务器安装包说明](docs/server-installation.md)。包内保留 AI 人格，使用者资料采用中性模板，不带本机私人资料、运行数据或凭据。解压后可运行 `python3 verify.py` 做离线检查，再由使用者安装到服务器。
+服务器预构建安装包为 `dist/xiaonuan-server-1.5.3.zip`，附 SHA-256 文件；安装方法见 [服务器安装包说明](docs/server-installation.md)。包内保留 AI 人格，使用者资料采用中性模板，不带本机私人资料、运行数据或凭据。解压后可运行 `python3 verify.py` 做离线检查，再由使用者安装到服务器。
 
-浏览器、搜索、文档和多账号邮箱按 [Hermes 扩展与两阶段初始化](docs/hermes-addons.md) 安装：`addons.py --part base` 准备基础能力，`--part accounts` 准备邮箱客户端与账号 skills。扩展安装器从当前源码运行，不包含在上述 `1.5.2` ZIP 中；邮箱账号仍需分别授权。
+构建后运行 `python3 install.py --hermes`，或根目录交互安装选择 `3`，会安装小暖并自动准备清单中的 23 个 skills、文档／浏览器依赖及多账号邮箱工具；`1.5.3` ZIP 已包含相同扩展入口。人格初始化完成后再在目标服务器执行该接入命令。清单、AI 初始化指令和分阶段命令见 [Hermes 扩展清单与初始化](docs/hermes-addons.md)；邮箱账号仍需分别授权。
 
 ## 当前入口
 
@@ -25,6 +25,7 @@ DeepSeek Harness Desktop 提供“小暖 · Hermes 日常”和“小暖 · DSH 
 | `config/` | 人格包、MCP 与 Hermes 共用的人格配置，以及人格包行为配置 |
 | `install.py --persona` | 生成人格 Markdown 包及 Cursor、Windsurf 规则文件 |
 | `install.py --mcp --no-run` | 安装并构建 MCP 服务 |
+| `install.py --hermes` | 安装小暖插件及完整扩展清单 |
 | `node init-persona.mjs` | 从中性模板交互创建其他使用者的本地人格 |
 | `mcp-server/dist/index.js` | 客户端通过标准输入／输出启动的 MCP 服务 |
 | `hermes-integration/` | PAD 上下文、来源记忆、受限自主活动、日记、自述、授权联系和每日维护 |
@@ -63,7 +64,7 @@ systemctl --user start xiaonuan-soul-decay.service xiaonuan-soul-reflection.serv
 systemctl --user restart hermes-gateway.service
 ```
 
-安装器默认使用 `HERMES_HOME`，未设置时 Unix 使用 `~/.hermes`，Windows 使用 `%LOCALAPPDATA%/hermes`。可通过 `--home` 和 `--units` 指定安装目录和 systemd 用户单元目录。`--service-mode auto` 在 Linux 生成 systemd 单元，其他平台使用 portable。它记录实际 Node 与 Python 路径，每次创建独立运行副本，更新前备份已有插件和同名单元；不修改模型、认证、`config.yaml`、`SOUL.md` 或用户状态。安装命令本身不会启用插件、启动定时器或重启服务，后面的命令才执行这些动作。portable 的维护命令保存在 runtime 的 `maintenance.json`。
+安装器默认使用 `HERMES_HOME`，未设置时 Unix 使用 `~/.hermes`，Windows 使用 `%LOCALAPPDATA%/hermes`。可通过 `--home` 和 `--units` 指定安装目录和 systemd 用户单元目录。默认 `--addons all` 会先核验固定宿主版本，再准备完整扩展；仅更新 Soul 可显式使用 `--addons none`。`--service-mode auto` 在 Linux 生成 systemd 单元，其他平台使用 portable。它记录实际 Node 与 Python 路径，每次创建独立运行副本，更新前备份已有插件和同名单元；不修改模型、认证、`config.yaml`、`SOUL.md` 或用户状态。安装命令本身不会启用插件、启动定时器或重启服务，后面的命令才执行这些动作。portable 的维护命令保存在 runtime 的 `maintenance.json`。
 
 已有 NAS 上的临时部署不会随本仓库改动自动更新。重复安装后需重新加载单元，并通过宿主支持的插件热重载或重启 Hermes 加载新代码；已有对话再用 `/new` 刷新人格提示。systemd 用户会话退出后的运行时长由主机的用户服务配置决定。
 
@@ -113,7 +114,7 @@ MCP 的诊断日志不记录原始输入、下游回复或最终回复；网关�
 - `ROADMAP.md`：当前进度、待办与验证记录。
 - `hermes-integration/README.md`：Soul 参数、状态路径、定时器与停用方法。
 - [安装与首次初始化](docs/installation.md)：私有安装、宿主缺失时的官方安装、新用户人格引导与数据隔离。
-- [Hermes 扩展与两阶段初始化](docs/hermes-addons.md)：基础能力、浏览器／文档、多供应商邮箱、账号授权、重复安装与调研依据。
+- [Hermes 扩展清单与初始化](docs/hermes-addons.md)：23 项默认 skills、一次安装指令、浏览器／文档、多供应商邮箱、账号授权、重复安装与调研依据。
 - `dsh-plugin/README.md`：DSH 版本要求、打包、安装、Hermes 连接与身份绑定及隐私边界。
 - [Desktop 渠道改造](docs/desktop-bridge-plan.md)：Hermes 主运行时、DSH 编程分工和验收边界。
 - [专业编程 CLI](docs/coding-cli.md)：同机工具选择、配置、原生执行与审批边界。

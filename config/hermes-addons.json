@@ -2,6 +2,15 @@
   "schema": 1,
   "hermes_commit": "2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19",
   "base_skills": [
+    "hermes-agent",
+    "humanizer",
+    "maps",
+    "arxiv",
+    "architecture-diagram",
+    "systematic-debugging",
+    "requesting-code-review",
+    "test-driven-development",
+    "spike",
     "pdf",
     "microsoft-office",
     "grounded-citations",
@@ -9,9 +18,12 @@
     "document-to-action-items",
     "meeting-action-items",
     "weekly-review-planning",
-    "official/research/rss-feeds"
+    "official/research/rss-feeds",
+    "official/productivity/decision-questionnaire",
+    "product-price-monitor",
+    "competitor-news-monitor"
   ],
-  "account_skills": ["google-workspace"],
+  "account_skills": ["google-workspace", "email-inbox-triage"],
   "ortie": {
     "version": "3.1.0",
     "release": "https://github.com/pimalaya/ortie/releases/tag/v3.1.0",
