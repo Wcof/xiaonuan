@@ -10,6 +10,7 @@ import {
     calculateRewriteIntensity
 } from '../emotion/index.js';
 import { checkTriggerRules, TriggerResult } from './rule_engine.js';
+import { classifyResponseNeed } from './intent_classifier.js';
 
 export function generateMeta(
     rawQuery: string,
@@ -38,6 +39,7 @@ export function generateMeta(
         cognitive_distortions: cognitiveDistortions,
         risk_level: riskLevel,
         intent_type: intentType,
+        response_need: classifyResponseNeed(rawQuery),
         cognition_labels: [],
         master_summary: '',
         persona_tone: ''

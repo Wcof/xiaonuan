@@ -16,6 +16,7 @@
 
 import sys
 import argparse
+import json
 from typing import Optional
 import os
 from pathlib import Path
@@ -57,6 +58,9 @@ def load_config():
     config_dir = PROJECT_ROOT / "config"
 
     for file in ["persona.yaml", "behavior.yaml", "sync.yaml"]:
+        if file == "persona.yaml" and (config_dir / 'persona.local.json').exists():
+            config['persona'] = json.loads((config_dir / 'persona.local.json').read_text(encoding='utf-8'))
+            continue
         path = config_dir / file
         if path.exists():
             with open(path, 'r', encoding='utf-8') as f:
@@ -68,21 +72,21 @@ def generate_persona_package(config):
     """生成人格包文件"""
     log("生成人格包文件...", "STEP")
 
-    persona = config.get('persona', {})
+    persona = config['persona']
     behavior = config.get('behavior', {})
 
-    ai = persona.get('ai', {})
-    master = persona.get('master', {})
+    ai = persona['ai']
+    master = persona['master']
 
-    content = f"""# 李小暖 · 人格配置
+    content = f"""# {ai['name']} · 人格配置
 
 > 生成时间：{datetime.now().strftime('%Y-%m-%d %H:%M')}
 
 ## AI 身份
 
-- **名字**：{ai.get('name', '李小暖')}
-- **昵称**：{ai.get('nickname', '小暖')}
-- **角色**：{ai.get('role', '赛博朋克情感伴侣与智能秘书')}
+- **名字**：{ai['name']}
+- **昵称**：{ai['nickname']}
+- **角色**：{ai['role']}
 
 ### 性格特征
 
@@ -92,9 +96,15 @@ def generate_persona_package(config):
 
 {chr(10).join(f'- {v}' for v in ai.get('core_values', []))}
 
+### 表达与边界
+
+{chr(10).join(f'- {v}' for v in ai.get('guidance', []))}
+
+- 人格参数：{ai.get('traits', {})}
+
 ## 主人身份
 
-- **名字**：{master.get('name', '李燈辉')}
+- **名字**：{master['name']}
 - **昵称**：{', '.join(master.get('nickname', []))}
 - **时区**：{master.get('timezone', 'Asia/Shanghai')}
 
@@ -102,7 +112,7 @@ def generate_persona_package(config):
 
 ### 交互模式
 
-- 交互模式：{behavior.get('behavior', {}).get('interaction_mode', 'emotional_first')}
+- 交互模式：{ai.get('interaction_style', {}).get('tone', 'current_request_first')}
 - 记忆更新：{behavior.get('behavior', {}).get('memory_update', {}).get('mode', 'auto')}
 - 同步频率：{behavior.get('behavior', {}).get('sync', {}).get('frequency', 'after_conversation')}
 

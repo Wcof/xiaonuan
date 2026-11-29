@@ -1,23 +1,38 @@
 # 李小暖（XiaoNuan）
 
-小暖人格与情绪交互工程，包含规则文档、MCP 服务和 Hermes 原生 Soul 插件。`mcp-server/` 是本项目的实现子模块。
+小暖人格与情绪交互工程，包含规则文档、MCP 服务、Hermes 原生 Soul 插件和 DeepSeek Harness（DSH）插件。`mcp-server/` 是本项目的实现子模块。
+
+## 安装入口
+
+执行宿主为 Hermes。安装按 [安装与首次初始化手册](docs/installation.md) 分为两条路径：
+
+- 自己的私有安装：沿用小暖人格与原 Hermes home；已有宿主直接安装原生插件，缺少宿主时先从官方安装，再接入。
+- 其他使用者：在独立、无私人数据的代码目录运行 `node init-persona.mjs`，创建自己的名字、性格、相处方式与称呼，再安装到自己的 Hermes。向导保存 `config/persona.local.json`，不覆盖维护者配置或导入旧记忆。
+
+Hermes 是主运行时，负责日常对话、私人记忆、能力执行和自主活动。专业编程可交给同机 Codex CLI、Claude Code、DeepSeek Harness CLI 或 Kimi CLI；通过 `xiaonuan_coding` 准备参数，由 Hermes 原生终端执行和管理进程。未启动且没有可用 CLI 时由当前 Hermes 工具兜底。配置与边界见 [专业编程 CLI](docs/coding-cli.md)。
+
+DeepSeek Harness Desktop 提供“小暖 · Hermes 日常”和“小暖 · DSH 编程”两个预设：前者将当前文本交给 Hermes，后者使用 DSH 模型和编程工具。用户明确选择执行入口，不按关键词切换预设；DSH 不创建第二套私人记忆或自主循环。Hermes 安装无需同时安装 DSH。
+
+服务器预构建安装包为 `dist/xiaonuan-server-1.5.0.zip`，附 SHA-256 文件；安装方法见 [服务器安装包说明](docs/server-installation.md)。包内保留 AI 人格，使用者资料采用中性模板，不带本机私人资料、运行数据或凭据。解压后可运行 `python3 verify.py` 做离线检查，再由使用者安装到服务器。
 
 ## 当前入口
 
 | 入口 | 用途 |
 | --- | --- |
 | `src/` | 7 份原始规则文档，运行代码读取，不在修复中改写 |
-| `config/` | 人格包生成所用的 YAML 配置 |
+| `config/` | 人格包、MCP 与 Hermes 共用的人格配置，以及人格包行为配置 |
 | `install.py --persona` | 生成人格 Markdown 包及 Cursor、Windsurf 规则文件 |
 | `install.py --mcp --no-run` | 安装并构建 MCP 服务 |
+| `node init-persona.mjs` | 从中性模板交互创建其他使用者的本地人格 |
 | `mcp-server/dist/index.js` | 客户端通过标准输入／输出启动的 MCP 服务 |
-| `hermes-integration/` | PAD 上下文、私有陪伴记忆、回应偏好、授权跟进、衰减与每日反思 |
+| `hermes-integration/` | PAD 上下文、来源记忆、受限自主活动、日记、自述、授权联系和每日维护 |
+| `dsh-plugin/` | Hermes 日常渠道、DSH 编程预设、连接／任务面板和本机只读生活台 |
 
 规则文档是设计输入；实际启用的能力以调用入口为准。Hermes 通过原生插件接入情绪引擎，仅安装 Markdown 记忆技能不能自动启用这套流程。
 
 ## 构建与验证
 
-需要 Node.js 18+、npm；Hermes 插件及完整回归检查需要 Python 3.9+ 和系统时区数据库。插件部署面向 Linux 的 systemd 用户服务。
+源码构建需要 Node.js 18+、npm；Hermes 插件及完整回归检查需要 Python 3.9+ 和 IANA 时区数据库。安装器支持 Linux systemd 与跨 macOS／Linux／Windows 的 portable 模式；安装包运行不需要 npm 依赖。
 
 ```bash
 cd mcp-server
@@ -27,9 +42,15 @@ npm test
 
 `npm test` 包括 TypeScript 构建、情绪案例、MCP 路径与隐私、生命周期、每日反思、跨会话陪伴场景、安装与维护入口检查。测试数据统一隔离在 `.tmp/soul-regression/`。
 
+## DeepSeek Harness 插件
+
+`dsh-xiaonuan 0.2.0` 精确适配本机 Desktop `0.2.2-rc.5`，构建需要 Node.js `>=24.9.0`。安装包位于 `dist/dsh-xiaonuan-0.2.0.tgz`，用 Desktop 自带 CLI 安装到 `desktop` profile。设置页和会话面板通过宿主鉴权连接服务工作，支持保存 Hermes 地址与凭据、检查连接、查询任务、请求停止、处理可展示的批准／澄清，以及只读查询本机生活档案。
+
+日常预设只转发本轮真实用户文本，通过 Hermes Runs API 等待最终回复；不重放 DSH 系统提示或旧历史，不在连接失败时切换到 DSH 执行。编程预设复用固定 AI 人格和共享需求判断，使用 DSH 原生工具。跨入口共享小暖私人记忆需在 Hermes Soul `1.4.0+` 端显式绑定身份；API 对话记录与 CLI 对话记录仍分开。生活台需要本机可读档案，远端数据不自动同步。构建、连接、安装和升级边界见 [DSH 插件说明](dsh-plugin/README.md)。
+
 ## Hermes 安装与更新
 
-在运行 Hermes 的 Linux 主机上克隆本项目，执行上述构建与验证后，从项目根目录运行：
+源码安装先执行上述构建与验证。macOS、Windows 或不使用 systemd 的 Linux 使用 `python3 hermes-integration/install.py --service-mode portable`（Windows 按环境使用 `python`）；不会创建系统任务。Linux systemd 部署可从项目根目录运行：
 
 ```bash
 python3 hermes-integration/install.py
@@ -40,7 +61,7 @@ systemctl --user start xiaonuan-soul-decay.service xiaonuan-soul-reflection.serv
 systemctl --user restart hermes-gateway.service
 ```
 
-安装器默认使用 `HERMES_HOME`，未设置时使用 `~/.hermes`。可通过 `--home` 和 `--units` 指定安装目录和 systemd 用户单元目录。它记录实际 Node 与 Python 路径，每次创建独立运行副本，更新前备份已有插件和同名单元；不修改模型、认证、`config.yaml`、`SOUL.md` 或用户状态。安装命令本身不会启用插件、启动定时器或重启服务，后面的命令才执行这些动作。
+安装器默认使用 `HERMES_HOME`，未设置时 Unix 使用 `~/.hermes`，Windows 使用 `%LOCALAPPDATA%/hermes`。可通过 `--home` 和 `--units` 指定安装目录和 systemd 用户单元目录。`--service-mode auto` 在 Linux 生成 systemd 单元，其他平台使用 portable。它记录实际 Node 与 Python 路径，每次创建独立运行副本，更新前备份已有插件和同名单元；不修改模型、认证、`config.yaml`、`SOUL.md` 或用户状态。安装命令本身不会启用插件、启动定时器或重启服务，后面的命令才执行这些动作。portable 的维护命令保存在 runtime 的 `maintenance.json`。
 
 已有 NAS 上的临时部署不会随本仓库改动自动更新。重复安装后需重新加载单元并重启 Hermes。systemd 用户会话退出后的运行时长由主机的用户服务配置决定。
 
@@ -52,17 +73,23 @@ systemctl --user status hermes-gateway.service xiaonuan-soul-decay.timer xiaonua
 systemctl --user list-timers xiaonuan-soul-reflection.timer
 ```
 
-运行机制见 `hermes-integration/README.md`。接入接口依据 [Hermes 官方生命周期文档](https://github.com/NousResearch/hermes-agent/blob/38880bd2f1e90dbc9a1aeec03af62539ee64719a/website/docs/user-guide/features/hooks.md)。
+运行机制与宿主源码检查入口见 `hermes-integration/README.md`。接入接口依据 [Hermes 官方生命周期文档](https://github.com/NousResearch/hermes-agent/blob/bc66a6e86bb67ceea3eaa6f613784c38813a4fa3/website/docs/user-guide/features/hooks.md)，成功、失败和中断结束后均清理本轮工具授权。
 
 ## 陪伴功能
 
 Hermes 模型可通过 `xiaonuan_companion` 工具保存用户明确要求记住的经历、偏好和未完成事项，并查询、更正或遗忘。每轮注入最多 6 条相关记忆和最近 8 条对话的有限片段；当前请求优先于历史回应偏好。核心人格不随用户的负面情绪降低亲和度。
 
+需求提示识别常见否定、引用和前后改口，例如“别安慰我，帮我分析这个错误”和“陪我坐一会儿”。说“那件事有结果了”时，检索可参考最近一条用户消息里的已保存事项；多个候选会提示先核实。助手自己的猜测不作为话题依据，遗忘后的事项不会因旧对话被重新加入记忆。这仍是有限规则检索，最终理解由主模型结合语境完成。
+
 例如：“请记住，我下周一有面试”“更正一下，面试改成周二”“忘掉面试这件事”“以后我难过时先听我说”。记忆写入以工具返回成功为准，不能只凭模型口头承诺判断。
 
-主动跟进是用户授权的单次联系，默认北京时间 22:00 至 08:00 免打扰，每人每天最多一次。它使用运行中的 Hermes 插件和原生消息注入接口，不依赖衰减定时器。宿主须支持 `register_tool`、`on_unload`、`inject_message`，启用该工具集，并在本插件配置中允许 `allow_gateway_injection: true`；安装器不会替用户修改权限配置。详细状态、取消方式及隐私边界见 [运行机制](hermes-integration/README.md)。
+主动跟进是用户授权的单次联系，默认北京时间 22:00 至 08:00 免打扰，每人每天最多一次。自主生活循环另外使用 Hermes 的 `ctx.llm.complete` 和只读工具，在 `config/life.example.json` 的管理员范围内运行；默认关闭，必须填写 provider／model 价格、工具费用、来源范围和有效期，并按 [运行机制](hermes-integration/README.md) 配置宿主对这两个模型参数的覆盖许可。宿主明确的调用前权限拒绝不会产生未知费用；超时和用量不明仍暂停后台活动，普通对话继续。对外分享必须配置固定目标，兼容官方新旧发送模块；结果不明不重发。详细状态、恢复和隐私边界见运行机制。
 
 ## MCP 与人格包
+
+`config/persona.yaml` 是私有安装的默认人格来源；存在 `config/persona.local.json` 时，优先使用本地完整配置。两者通过同一运行校验器提供身份、性格表达、边界、默认 OCEAN 参数和 MCP 语气模板，损坏配置不会静默回退。原始 Markdown 继续提供记忆与安全规则，不再充当运行人格配置。MCP 的自我介绍和回应署名使用配置中的名称；明确要求倾听、建议、行动或拒绝安慰时，不额外拼接普通安慰模板，危机处理保持独立。
+
+修改人格配置后，人格包需重新生成，MCP 需重启进程；Hermes 需重新安装并重启插件所在宿主。Hermes 安装器先校验配置，再将 JSON 快照保存到独立运行副本中，运行时不需要 YAML 依赖。已有的 `state/xiaonuan-soul/soul_configuration/traits_ocean.json` 参数覆盖继续生效，安装器不会覆盖。快照包含本机配置，按私有文件管理；Hermes 的共享人格提示仅注入 AI 配置，不注入本机 `master` 档案。
 
 MCP 客户端使用 `node` 启动本项目的 `mcp-server/dist/index.js` 绝对路径；不要把它当作网络监听服务。规则、数据和日志路径相对于项目根目录解析，不依赖客户端工作目录。
 
@@ -79,6 +106,14 @@ MCP 的诊断日志不记录原始输入、下游回复或最终回复；网关�
 - `AGENTS.md`：项目工程规则与验证入口。
 - `ROADMAP.md`：当前进度、待办与验证记录。
 - `hermes-integration/README.md`：Soul 参数、状态路径、定时器与停用方法。
+- [安装与首次初始化](docs/installation.md)：私有安装、宿主缺失时的官方安装、新用户人格引导与数据隔离。
+- `dsh-plugin/README.md`：DSH 版本要求、打包、安装、Hermes 连接与身份绑定及隐私边界。
+- [Desktop 渠道改造](docs/desktop-bridge-plan.md)：Hermes 主运行时、DSH 编程分工和验收边界。
+- [专业编程 CLI](docs/coding-cli.md)：同机工具选择、配置、原生执行与审批边界。
+- [服务器安装包](docs/server-installation.md)：跨平台部署、离线预检与远程验收。
+- [自主性调研与实施建议](docs/autonomy-research.md)：四个参考项目的源码核验、Hermes／Pi／DSH 分工及分阶段验收依据。
+- [大肥鱼系项目与 DeepSeek Desktop 插件调研](docs/deepseek-desktop-research.md)：区分同名项目，核对原生插件入口、模型调用和桌面运行边界，并记录小暖的 Desktop 适配缺口。
+- [大肥鱼两篇文章的故障复盘](docs/dafeifish-lessons.md)：作者公开经历、使用规则变化、与小暖的对应风险及已落地修复。
 - `docs/`：历史设计和实现计划，不能作为当前功能已启用的证据。
 
 状态、日志、日记忆、密钥与运行数据应保留在本机；`.gitignore` 不会撤销已经被 Git 跟踪的数据。项目没有自动云端同步入口。

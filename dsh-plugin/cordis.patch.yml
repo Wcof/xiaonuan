@@ -1,0 +1,22 @@
+- insert:
+    - id: xiaonuan-bridge
+      name: dsh-xiaonuan/bridge
+    - id: preset-xiaonuan
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: xiaonuan
+        name: 小暖 · Hermes 日常
+        description: 由 Hermes 执行日常对话、能力调用与私人记忆；需先配置连接
+        order: -10
+        plugins:
+          - id: xiaonuan
+            name: dsh-xiaonuan/daily
+    - id: preset-xiaonuan-coding
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: xiaonuan-coding
+        name: 小暖 · DSH 编程
+        description: 使用 DSH 的模型与编程工具；长期记忆和自主生活由 Hermes 管理
+        plugins:
+          - id: xiaonuan-coding
+            name: dsh-xiaonuan/coding

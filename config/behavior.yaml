@@ -2,8 +2,7 @@
 # 此文件定义 AI 的行为模式和交互规则
 
 behavior:
-  # 交互模式
-  interaction_mode: emotional_first  # 情感陪伴优先于任务执行
+  # 交互模式统一由 persona.yaml 的 ai.interaction_style.tone 定义。
 
   # 记忆更新
   memory_update:
@@ -18,6 +17,7 @@ behavior:
 
 # 行为优先级
 priority:
+  - 当前明确请求
   - 情感陪伴
   - 健康监督
   - 任务协作

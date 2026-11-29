@@ -1,8 +1,8 @@
 name: xiaonuan-soul
-version: 1.2.0
-description: Local XiaoNuan companion memory, response preferences and opt-in follow-ups.
+version: 1.5.0
+description: Local companion memories, bounded autonomous reading and an evidence archive.
 author: Wcof
 kind: standalone
-platforms: [linux]
-provides_hooks: [pre_llm_call, post_llm_call]
-provides_tools: [xiaonuan_companion]
+platforms: [linux, macos, windows]
+provides_hooks: [pre_llm_call, post_llm_call, on_session_end]
+provides_tools: [xiaonuan_companion, xiaonuan_life, xiaonuan_coding]

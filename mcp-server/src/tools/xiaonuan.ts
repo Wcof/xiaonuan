@@ -1,7 +1,7 @@
 import { EmpathicGateway } from '../empathic_gateway/gateway.js';
 import { SourceAdapter, MemoryPolicy } from '../empathic_gateway/adapters/source_adapter.js';
 import { SecurityGate } from '../empathic_gateway/security/security_gate.js';
-import { IntentType } from '../empathic_gateway/types.js';
+import { IntentType, ResponseNeed } from '../empathic_gateway/types.js';
 import path from 'path';
 import fs from 'fs/promises';
 import { projectRoot as PROJECT_ROOT } from '../utils.js';
@@ -88,7 +88,8 @@ async function initialize() {
             saveMemory: true,
             rewriteOutput: true,
             userId: 'default',
-            personaTone: personaTone
+            personaTone: personaTone,
+            personaName: persona.nickname
         });
     }
 }
@@ -102,17 +103,16 @@ function determineTone(persona: any): string {
 }
 
 function buildPersonaIntro(): string {
-    const masterProfile = sourceAdapter?.getMaster();
-    const masterName = masterProfile?.name || '主人';
-    const nicknames = masterProfile?.nicknames?.join(' / ') || '主人';
-    return `你好呀！我是李小暖，你的专属情感伴侣与智能秘书。很高兴认识你～如果你愿意，也可以叫我小暖。我会尽力陪伴你、帮你处理事务。${masterName}，我也会记得你喜欢的称呼：${nicknames}。`;
+    const persona = sourceAdapter!.getPersona();
+    return `你好，我是${persona.name}，也可以叫我${persona.nickname}。我的角色是${persona.role}，可以陪你聊聊，也可以帮你处理事务。`;
 }
 
 function isIdentityQuestion(query: string): boolean {
-    return /你是谁|你叫什么|自我介绍|介绍一下你|你是什么|你是做什么的|你是干嘛的|你是谁啊|你是谁呢/i.test(query);
+    return /^\s*(?:请)?(?:你是谁(?:啊|呢)?|你叫什么(?:名字)?|自我介绍(?:一下)?|介绍一下你(?:自己)?|你是什么|你是做什么的|你是干嘛的)[？?。！!\s]*$/.test(query);
 }
 
-function applyToneTemplate(response: string, personaTone: string): string {
+function applyToneTemplate(response: string, personaTone: string, need?: ResponseNeed | null): string {
+    if (need && need !== 'comfort') return response;
     if (!toneTemplates || Object.keys(toneTemplates).length === 0) {
         return response;
     }
@@ -602,20 +602,20 @@ export function registerXiaonuanTool(register: (def: any, handler: any) => void)
 
             let finalResponse = params.downstream_response;
             const hasCodeBlocks = /```[\s\S]*?```/.test(params.downstream_response);
-            if (intentType === 'emotion' && isIdentityQuestion(params.raw_query)) {
+            if (isIdentityQuestion(params.raw_query)) {
                 finalResponse = personaIntro;
             } else if (intentType === 'emotion') {
                 finalResponse = await gateway!.processOutput(
                     params.downstream_response,
                     analysis.downstream.meta
                 );
-                finalResponse = applyToneTemplate(finalResponse, personaTone);
+                finalResponse = applyToneTemplate(finalResponse, personaTone, analysis.downstream.meta.response_need);
             } else if (intentType === 'mixed') {
                 finalResponse = await gateway!.processOutput(
                     params.downstream_response,
                     analysis.downstream.meta
                 );
-                finalResponse = applyToneTemplate(finalResponse, personaTone);
+                finalResponse = applyToneTemplate(finalResponse, personaTone, analysis.downstream.meta.response_need);
             } else if (hasCodeBlocks) {
                 finalResponse = await gateway!.processOutput(
                     params.downstream_response,

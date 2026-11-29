@@ -5,6 +5,7 @@ export interface PADVector {
 }
 
 export type IntentType = 'emotion' | 'task' | 'mixed';
+export type ResponseNeed = 'listen' | 'comfort' | 'advice' | 'action' | 'auto';
 
 export interface GatewayInput {
     raw_query: string;
@@ -27,6 +28,7 @@ export interface GatewayMeta {
     master_summary?: string;
     persona_tone?: string;
     intent_type?: IntentType;
+    response_need?: ResponseNeed | null;
 }
 
 export interface DownstreamOutput {

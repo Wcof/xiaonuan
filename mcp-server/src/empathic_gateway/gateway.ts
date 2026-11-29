@@ -26,6 +26,7 @@ export interface EmpathicGatewayConfig {
     userId?: string;
     redactRawQuery?: boolean;
     personaTone?: string;
+    personaName?: string;
 }
 
 export class EmpathicGateway {
@@ -152,7 +153,7 @@ export class EmpathicGateway {
             meta.risk_level === 'high' ? 'safety_protocol' : 
                 (meta.rewrite_intensity > 0.3 ? 'emotional_support' : 'none'),
             meta,
-            { personaTone: this.config.personaTone }
+            { personaTone: this.config.personaTone, personaName: this.config.personaName }
         );
 
         return rewritten;

@@ -1,0 +1,33 @@
+{
+  "enabled": false,
+  "world_id": "companion",
+  "timezone": "Asia/Shanghai",
+  "owner": "c48e287ca95d6e540561a0ff",
+  "expires_at": null,
+  "interests": [
+    "日常生活",
+    "科学与文化"
+  ],
+  "tools": [
+    "web_search",
+    "web_extract"
+  ],
+  "domains": [],
+  "x_handles": [],
+  "provider": "",
+  "model": "",
+  "daily_budget_cny": 10,
+  "usd_cny": 7,
+  "prices": {},
+  "tool_costs": {},
+  "wake_interval": 1800,
+  "quiet_start": 0,
+  "quiet_end": 8,
+  "diary_hour": 23,
+  "max_steps": 3,
+  "max_seconds": 180,
+  "finish_seconds": 120,
+  "max_tokens": 1200,
+  "archive_dialogue": false,
+  "targets": {}
+}

@@ -25,9 +25,9 @@ export const SUPPORT_STRATEGIES: SupportStrategy[] = [
         triggerCondition: (pad: PADVector) => pad.dominance < 0.3,
         rewriteIntensity: 0.4,
         templates: [
-            '你已经成功处理过类似的情况，这次也可以。',
-            '我看到你很努力，困难只是暂时的。',
-            '记得之前你也克服过困难，我相信你这次也行。'
+            '如果愿意，可以说说现在最让你为难的部分。',
+            '不必急着整理好所有感受，我愿意听你慢慢说。',
+            '我们可以按你觉得合适的节奏聊。'
         ]
     },
     {

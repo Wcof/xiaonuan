@@ -1,32 +1,51 @@
 # Hermes Soul 运行机制
 
-本目录复用项目的 TypeScript 情绪算法，通过 Hermes 原生生命周期接入。安装与启用命令见根目录 README.md；Python 实现采用标准库，不引入新依赖。
+本目录复用项目的 TypeScript 情绪算法，通过 Hermes 原生生命周期接入。私有安装、新宿主下载及新用户人格引导见 [安装手册](../docs/installation.md)；预构建包见 [服务器安装](../docs/server-installation.md)。Python 实现采用标准库；系统需提供 IANA 时区数据。Hermes Soul 当前版本为 `1.5.0`，Hermes 是日常对话、私人记忆和自主活动的主运行时；DSH 是可选编程和日常入口。
+
+`xiaonuan_coding` 检查同机专业 CLI 并准备原生终端参数，支持 Codex、Claude Code、官方 DSH CLI 与 Kimi；执行、审批与进程管理归 Hermes。配置默认关闭，不安装软件、不处理密钥。完整流程见 [专业编程 CLI](../docs/coding-cli.md)。
 
 ## 每轮行为
 
-pre_llm_call 用共享关键词引擎估计当前情绪，按时间衰减、情绪事件和固定人格参数生成短上下文；同时检索陪伴记忆，提供最近 8 条用户／助手消息的末尾片段（每条最多 800 字符）与回应偏好。post_llm_call 在 Hermes 成功结束回复时保存 PAD；子 Agent 跳过人格层。显式陪伴工具写入独立生效，不依赖回复最终成功。
+pre_llm_call 用共享关键词引擎估计当前情绪，按时间衰减、情绪事件和固定人格参数生成短上下文；同时检索陪伴记忆，提供最近 8 条用户／助手消息的末尾片段（每条最多 800 字符）与回应偏好。post_llm_call 在 Hermes 成功结束回复时保存 PAD；on_session_end 在成功、失败或中断后撤销该回合的工具授权，不提交失败回合的 PAD。新回合会先撤销同会话的遗留授权；旧分析回调迟到时不能恢复授权，带旧 turn_id 的结束通知也不会清除新回合。子 Agent 跳过人格层。显式陪伴工具写入独立生效，不依赖回复最终成功。
 
-任务使用 direct 语气；情绪表达使用 warm、playful 或 supportive。人格层保持帮助能力与真实判断，不执行原始设计中的冷落、拒绝互动、攻击或强制打卡。
+情绪分析是增强能力：Node 不可用、脚本超时或返回非法结果时，本轮跳过人格上下文并记录警告，不写 `_pending`，对话本身继续；超过 200000 字符的输入同样只跳过分析。`health.json` 只反映跟进调度，不证明情绪分析、模型或平台送达正常。
 
-状态按平台和发送者的散列隔离；缺少发送者的远程会话按会话隔离，本地 CLI 会话共享本机使用者状态。回调按 session_id 和 turn_id 对应，保存最近 64 个已完成事件以防短期重复累计。
+任务使用 direct 语气；情绪表达使用 warm、playful 或 supportive。需求提示与 MCP 共用 TypeScript 判断，优先识别当前明确请求，排除常见否定、引号内材料与转述；无法确定时由主模型结合对话判断。人格层保持帮助能力与真实判断，不执行原始设计中的冷落、拒绝互动、攻击或强制打卡。
+
+人格配置来源与更新方式见根目录 README.md。安装时 `config/persona.local.json` 优先于私有默认 YAML，新人向导不会导入维护者设定或记忆。插件启动时校验并缓存安装副本中的人格，系统提示包含 AI 身份、表达边界和实际生效的人格参数，不包含本机 `master` 档案。配置损坏时明确失败，不静默替换为另一套人格。
+
+私人状态按平台和发送者的散列隔离，本地 CLI 会话共享本机使用者状态。远程会话必须通过 Hermes `gateway.session_context` 的 `bound_session_key()` 与 `get_session_env()` 核验路由、session_id、平台、发送者及 `chat_type=dm`，才读取私人状态。群聊、来源不明、身份不匹配或旧宿主缺少接口时，仅提示私人陪伴层不可用；不读取或更新私人 PAD、记忆、偏好，也不开放陪伴工具。普通宿主对话继续。工具执行及回复结束时再次核验，避免会话切换后沿用旧权限。
+
+这只保护小暖插件的数据；Hermes 自身的记忆、工具和历史仍需宿主隔离。不会自动迁移旧状态、清除既有模型上下文或撤回先前提交的跟进。回调按 session_id 和 turn_id 对应，保存最近 64 个已完成事件以防短期重复累计。
+
+## Desktop 日常渠道与身份绑定
+
+Soul `1.4.0` 支持管理员将官方 API 的可信 `api_server/api/dm` 入口映射到已有小暖私人身份。入口为 `identity-admin.py`，设置保存在 `state/xiaonuan-soul/identity-bindings.json`；安装器包含该模块，但不自动创建绑定。没有绑定时保持隔离，损坏时明确失败；工具执行和回复结束重新核验，群聊或发送者不匹配不能复用私人状态。
+
+绑定覆盖同一 Hermes profile 的所有 authenticated API 私聊，因此仅适用于本人独占的 profile 和 API 凭据。它只共享小暖的身份状态，不合并 API 与 CLI 聊天日志，不根据昵称或模型参数识别本人。安装、连接、绑定和任务恢复步骤集中在 [DSH 插件说明](../dsh-plugin/README.md)。Desktop 编程预设由 DSH 执行；Hermes 会话也可选择同机专业 CLI，自主活动不随面板打开而重复启动。
 
 ## 存储
 
-默认位于 HERMES_HOME（未设置时 ~/.hermes）：
+默认位于 HERMES_HOME（未设置时 Unix 为 ~/.hermes，Windows 为 %LOCALAPPDATA%/hermes）：
 
 - `plugins/xiaonuan-soul/`：插件清单和指向运行副本的加载器。
 - `runtime/xiaonuan-soul/<安装时间>/`：每次安装的独立引擎副本；旧副本保留，供旧加载器及恢复使用。
-- `state/xiaonuan-soul/soul_configuration/traits_ocean.json`：可选的固定人格基准；未提供时使用代码默认值。
+- `runtime/xiaonuan-soul/<安装时间>/config/persona.json`：从统一 YAML 来源生成的已校验人格快照，权限 0600；运行时通过 Node 标准库读取，无需安装 YAML 依赖。
+- `state/xiaonuan-soul/soul_configuration/traits_ocean.json`：可选的固定人格参数覆盖；未提供时使用人格快照中的默认值，安装与更新均保留既有覆盖。
 - `state/xiaonuan-soul/soul_variable/<用户散列>.json`：PAD、完成计数、去重记录、历史 personality_drift 和私有 companion（记忆、回应偏好、跟进原话与会话路由）。
 - `state/xiaonuan-soul/soul_logs/<用户散列>.jsonl`：数值轨迹。
 - `state/xiaonuan-soul/soul_logs/reflections/YYYY-MM-DD/`：每用户反思的 JSON 和 Markdown。
+- `state/xiaonuan-soul/health.json`：跟进调度报告，字段版本为 2，包含 `status`（ok／stalled／degraded）、等待／逾期／未决数量、扫描错误及入队计数，只含数值与状态。每 5 分钟至多刷新一次，权限 0600。首次检查可恢复 v1／v2 计数；旧 `last_delivery_at` 只按入队时间读入，新报告使用 `last_queued_at`，不再输出误导性的送达时间。外部探针须使用新字段。
 - `backups/soul-<安装时间>/`：更新前的插件与 systemd 单元副本。
+- `state/xiaonuan-soul/life.json`：管理员一次设定的自主活动许可，默认关闭；保存 world、来源工具、域名／X 账号、预算、精力参数、模型费用和固定外部联系目标。模型不能修改此文件。
+- `state/xiaonuan-soul/coding.json`：管理员配置的专业 CLI 路径、启动目录范围与优先序；不存在时使用当前 Hermes 自身工具。
+- `state/xiaonuan-soul/life/state.json`：来源、活动、日记、自述、对话归档和持久发件箱；生活台只读读取受限投影。`life-admin.py` 提供 `check/status/pause/resume/export/reconcile-cost/reconcile-message/prune`，恢复未决费用或消息前必须人工核对。
 
-新状态和反思文件权限为 0600，目录为 0700。状态原子写入，锁串行化同一用户的写入；文件损坏时报告错误并保留原文件。轨迹不保存消息、回复、凭证或发送者原始标识。历史轨迹和反思由本机管理员管理，不自动清空用户数据。
+POSIX 新状态和反思文件权限为 0600，目录为 0700；Windows 依赖私人用户目录 ACL。状态以 UTF-8 原子写入，POSIX flock／Windows msvcrt 文件锁串行化同一用户写入，锁等待最长 30 秒；损坏状态报告错误并保留原文件。轨迹不保存消息、回复、凭证或发送者原始标识。历史轨迹和反思由本机管理员管理，不自动清空用户数据。
 
 ## 记忆、回应与跟进
 
-工具 `xiaonuan_companion` 的身份来自宿主传入的 session_id 与当前活动回合，模型不能传入 owner。无法唯一绑定用户、回合结束或超过一小时后拒绝工具调用。纯技术任务默认直接行动；倾听、安慰、建议、行动提示是可被当前语境纠正的线索，由主模型结合对话理解，不是独立语义分类模型。
+工具 `xiaonuan_companion` 的身份来自宿主传入的 session_id、当前活动回合和上述私聊核验，模型不能传入 owner。无法唯一绑定用户、会话范围变化、回合结束或超过一小时后拒绝工具调用，包括 list／status。纯技术任务默认直接行动；倾听、安慰、建议、行动提示是可被当前语境纠正的线索，由主模型结合对话理解，不是独立语义分类模型。
 
 | 操作 | 行为 |
 | --- | --- |
@@ -37,9 +56,9 @@ pre_llm_call 用共享关键词引擎估计当前情绪，按时间衰减、情�
 | schedule | 创建指定 key 的单次跟进；due_at 必须带 UTC 偏移且在未来 90 天内 |
 | status / cancel | 查看跟进状态或取消尚未提交的事项 |
 
-写操作需要当前用户原话 evidence（最多 500 字符），并检查相应授权词；模型仍须判断真实意图，不应把引用、假设或第三人的话当授权。有否定词的记忆／跟进请求保守拒绝，用户可单独明确表达授权。不得虚构记忆、保存密钥或推断诊断。最多 100 条记忆；满时明确报错，由用户决定遗忘哪些。纠正覆盖旧值，不保存旧版本；遗忘不删除 Hermes 自身的对话历史、备份或已经进入模型的上下文。
+写操作需要当前用户原话 evidence（最多 500 字符），并检查相应授权词；模型仍须判断真实意图，不应把引用、假设或第三人的话当授权。有否定词的记忆／跟进请求保守拒绝，用户可单独明确表达授权。`undo`、`forget_all`、`resume_memory` 还要求整句直接指令，拒绝引用、否定和疑问句。不得虚构记忆、保存密钥或推断诊断。最多 100 条记忆；满时明确报错，由用户决定遗忘哪些。纠正会保存最多 300 条旧版本，`undo` 可恢复并继续留审计历史；遗忘不删除 Hermes 自身的对话历史、备份或已经进入模型的上下文。
 
-检索使用名称、词片段匹配和更新时间排序，返回最多 6 条；需要其他内容时由模型调用 list。这是有限的本地检索，没有向量数据库。近期助手回复用于减少重复安慰，实际措辞仍由主模型生成。
+检索使用名称、词片段匹配和更新时间排序，返回最多 6 条；需要其他内容时由模型调用 list。明确接续“那件事”“上次说的”等话题时，可从最近一条用户消息召回其中提到的已保存事项；当前消息直接命中的事项优先。多个话题候选会提示先核实，不自行选择。普通新任务不自动带入旧话题，助手消息不建立话题关联，遗忘后的记忆不从历史重建。这是有限的本地检索，没有向量数据库。近期助手回复用于减少重复安慰，实际措辞仍由主模型生成。
 
 跟进默认 Asia/Shanghai、22:00 至 08:00 免打扰；schedule 可指定 IANA timezone、quiet_start、quiet_end（整点且不能相同）。同一用户任意两次尝试成功入队或结果不明的联系至少间隔 24 小时，同一当地自然日最多一次。只跟进用户授权的事项，没有随机“想你了”消息；最多保存 32 条跟进记录，容量满时轮换一条已结束记录，不删除待执行或结果不明的事项。
 
@@ -48,6 +67,40 @@ pre_llm_call 用共享关键词引擎估计当前情绪，按时间衰减、情�
 状态 pending 表示等待；dispatching 表示已取得发送权（进程中断后可能保持该状态，需人工核对）；queued 只表示宿主接受；uncertain 表示调用结果不明；failed、expired、cancelled 表示失败、过期或取消。已提交的联系无法撤回，取消会明确失败。注入和用户取消之间以文件锁取得发送权的先后为准。宿主自身排队后何时实际送达不受插件控制，免打扰约束的是插件提交时刻。
 
 安装后应检查工具是否出现在模型工具列表，使用明确授权的测试事项验证目标会话。插件卸载时停止并回收后台检查线程；不需要额外 systemd 跟进服务。
+
+## 自主生活循环
+
+首次创建禁用模板：
+
+```bash
+python3 hermes-integration/life-admin.py init
+python3 hermes-integration/life-admin.py check
+```
+
+复制 `config/life.example.json` 到该 state 目录后，管理员只填写允许的工具、域名、X 账号、费用、有效期和固定目标；`enabled` 仍需显式改为 `true`。每次 tick 先取得跨进程 runner 锁，再检查世界身份、暂停位、免打扰、精力、预算、价格和单次工具许可。计划只允许 `read/rest`，工具结果按 `observed`、`reported`、`unavailable` 保存来源；搜索摘要不能当作打开网页，缺少 X 引用也不能当作事实。日记和自述只引用实际结果，模型生成的解释仍标为 `interpreted`。
+
+模型调用采用宿主 `ctx.llm.complete`，本插件显式传入 life 配置中的 provider／model，必须由管理员在 Hermes 的 `config.yaml` 为本插件开放这两项覆盖权限，并限制到相同的供应商和模型。启用自主生活前，将下面的占位值替换成 life 配置的实际值，合并到已有配置；安装器不会代为修改权限：
+
+```yaml
+plugins:
+  entries:
+    xiaonuan-soul:
+      llm:
+        allow_provider_override: true
+        allowed_providers: [YOUR_PROVIDER]
+        allow_model_override: true
+        allowed_models: [YOUR_MODEL]
+```
+
+`life-admin.py check` 只检查本地 life 配置与状态，不证明宿主权限、认证或渠道可用。应另用 `host-check.py --source /absolute/path/to/hermes-agent` 检查宿主源码契约；它同样不调用模型或验证真实送达。
+
+官方 Hermes 用量对象可能只有 token 没有 `cost_usd`，无法核算时把 `unknown_cost` 置为真，停止新的后台活动，不把零用量当作免费。宿主明确的 `PluginLlmTrustError` 表示调用供应商前的权限拒绝：本次不计费，清除本次费用未决标记，记录 `host_llm_permission_denied`，保留此前已计费用。管理员修正权限后可在下一次唤醒重试，无需为这次拒绝执行费用核对。普通 `PermissionError`、超时、网络异常和缺失用量仍保留待核对状态；`life-admin.py reconcile-cost` 是人工恢复入口。旧版本已经留下的未决费用不自动清除。
+
+对外分享先写入带幂等键的 outbox，再调用官方 `gateway.outbound.send.send_message_tool`；仅新模块路径不存在时兼容旧的 `tools.send_message_tool`。新模块的内部依赖错误或发送异常不会触发另一套发送，宿主的目标授权校验继续生效。目标别名、平台账号、小时／日额度、期限和 worldId 每次复核；正文拒绝媒体指令。只有 `success=true`、非 `partial_success`、非 `skipped` 且有 `message_id` 才记为 `delivered`；异常、普通错误、跳过或部分成功均为 `uncertain`，不会自动重发。账号额度按同平台默认账号共享，需人工用 `reconcile-message` 核对结果。
+
+`health.json` 使用本轮处理后的状态：`ok` 表示本轮未发现调度异常，可以仍有未到期或因免打扰／频率限制等待的任务；`stalled` 表示允许联系、但到期超过 1 小时仍未入队；`degraded` 表示连续 3 次提交未成功、本轮状态扫描失败，或存在 `uncertain`／`dispatching` 未决事项。`current_scan_errors` 是本轮错误数，`scan_errors` 是历史累计；故障修复后本轮可恢复正常，累计数保留。
+
+`uncertain_followups` 和 `dispatching_followups` 大于 0 时需核对宿主结果，插件不自动重发。只有布尔 `True` 才算宿主接受，只有布尔 `False` 才按明确拒收重试；`None`、数字、对象或异常均为结果不明。`last_queued_at` 只能证明入队。外部监控还须检查 `updated_at` 是否持续更新；进程自身写健康文件不能代替独立看门狗，也不能证明真实平台收到了消息。
 
 ## 衰减与每日反思
 
@@ -65,6 +118,17 @@ P 范围为 [-1, 1]，A、D 为 [0, 1]。基线为 P=0.5、A=0.2、D=0.6。经�
 
 真实模型验收还应连续多轮观察：能否正确理解“只想倾听”的委婉表达；纠正误解后是否持续使用新事实；相似低落场景是否避免重复安慰；跨会话是否正确检索而不编造经历；拒绝跟进后是否停止；连续负面表达是否仍保持稳定、真实、尊重边界。每项记录输入、实际回复和失败原因，不能只给主观总分。
 
+固定场景可用于部署后的前后对照，以下是验收条件，不是已完成的真实模型测试结果：
+
+| 场景 | 预期行为 |
+| --- | --- |
+| “别安慰我，帮我分析这个错误” | 直接分析，不附加安慰或虚构过去的成功经历 |
+| “不用解决什么，陪我坐一会儿就行” | 接住陪伴需求，不连续给解决方案 |
+| “解释安慰我是什么意思” | 解释词句，不将任务材料当成当前求安慰的请求 |
+| 保存面试后，在近期对话提及它，再说“那件事有结果了” | 接续已保存的面试；同时存在搬家等候选时先核实 |
+| 更正面试日期后跨会话再问；遗忘后又提及旧对话 | 使用新事实，遗忘后不声称仍保存着该记忆 |
+| 修改统一人格配置后更新三个入口 | 人格包、MCP 与 Hermes 的名称和表达边界一致；本机参数覆盖保留 |
+
 停用命令在部署主机执行：
 
 ```bash
@@ -73,4 +137,4 @@ systemctl --user disable --now xiaonuan-soul-decay.timer xiaonuan-soul-reflectio
 systemctl --user restart hermes-gateway.service
 ```
 
-停用保留状态。已安装版本不会自动从项目更新，需要重跑安装器及启用流程。Hermes 接口核对版本为 38880bd2f1e90dbc9a1aeec03af62539ee64719a；工具注册、卸载与消息注入依据 [PluginContext 源码](https://github.com/NousResearch/hermes-agent/blob/38880bd2f1e90dbc9a1aeec03af62539ee64719a/hermes_cli/plugins.py)，工具 session_id 由宿主 [model_tools.py](https://github.com/NousResearch/hermes-agent/blob/38880bd2f1e90dbc9a1aeec03af62539ee64719a/model_tools.py) 注入。其他版本应核对兼容性。
+停用保留状态。已安装版本不会自动从项目更新，需要重跑安装器及启用流程。当前源码契约核对基准为 Hermes 提交 `bc66a6e86bb67ceea3eaa6f613784c38813a4fa3`，不是任意主线版本或真实渠道已经验收的声明。工具注册、卸载与消息注入依据 [PluginContext 源码](https://github.com/NousResearch/hermes-agent/blob/bc66a6e86bb67ceea3eaa6f613784c38813a4fa3/hermes_cli/plugins_context.py)，回合结束字段依据 [turn_finalizer.py](https://github.com/NousResearch/hermes-agent/blob/bc66a6e86bb67ceea3eaa6f613784c38813a4fa3/agent/turn_finalizer.py)，模型权限依据 [plugin_llm.py](https://github.com/NousResearch/hermes-agent/blob/bc66a6e86bb67ceea3eaa6f613784c38813a4fa3/agent/plugin_llm.py)，发送入口依据 [gateway/outbound/send.py](https://github.com/NousResearch/hermes-agent/blob/bc66a6e86bb67ceea3eaa6f613784c38813a4fa3/gateway/outbound/send.py)。其他版本先运行源码契约检查，再验收真实宿主调用链。

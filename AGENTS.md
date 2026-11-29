@@ -5,9 +5,11 @@
 xiaonuan 是小暖人格与情绪交互工程。`mcp-server/` 是实现子模块，不是独立项目。
 
 - `src/`：7 份原始 Markdown 规则，修复运行代码时保持只读；它们不是所有设计均已实现的证明。
-- `config/`：人格包生成用的 YAML 配置。
+- `config/`：人格包与运行时配置；`persona.local.json` 优先于私有默认 `persona.yaml`；`persona.example.json` 是不含维护者身份的新人模板。
+- `init-persona.mjs`：新人格交互初始化，复用已构建的校验器，独占保存本地配置；不覆盖已有身份，不导入运行数据。安装工作流见 docs/installation.md。
 - `mcp-server/src/`：MCP 工具、资源与共享情绪算法。
 - `hermes-integration/`：Hermes 生命周期插件、安装器、维护程序与回归检查。
+- `dsh-plugin/`：DeepSeek Harness Desktop 的 Hermes 日常对话入口、DSH 编程预设与只读生活台；目录规则见其 AGENTS.md。
 - `data/`、`mcp-server/gateway_data/`、`logs/`：运行数据，不能以测试替换或清空。
 - `docs/`：历史设计资料。当前使用入口以 README.md 为准。
 
@@ -16,12 +18,20 @@ xiaonuan 是小暖人格与情绪交互工程。`mcp-server/` 是实现子模块
 ## 实现边界
 
 - Hermes 复用 TypeScript 情绪算法，通过 pre_llm_call 与 post_llm_call 接入；不能把安装规则文档当作运行插件。
+- Hermes 是主运行时。DSH 日常预设经官方 API 交给 Hermes 执行；编程预设使用 DSH 的模型和工具。路由由用户选择预设，不以关键词猜测，不静默降级换宿主；DSH 不新建私人记忆写入器或自主调度器。构建复用共享算法及 AI 人格，分发包不得包含 `master` 档案或用户数据。旧 DSH 会话记忆保留，不自动迁移或合并。
+- 专业编程 CLI 与 Hermes 同机。`xiaonuan_coding` 只核验配置、工作目录与可执行文件并准备原生 terminal 参数；执行、审批、进程和取消归 Hermes。未启动且没有可用 CLI 时回到当前 Hermes 工具，不递归启动 Hermes；已启动或结果不明的任务不能自动换 CLI 重跑。CLI 自身审批不由模型自动同意，不使用跳过审批参数。
+- 跨平台代码采用 UTF-8、POSIX／Windows 文件锁及宿主默认 home；安装器只在 Linux 的 systemd 模式生成单元，便携模式不改服务。平台分支测试不等同 Windows／Linux 实机验收。
+- Desktop 交互使用 DSH 的鉴权连接服务，凭据仅经宿主 credentials 服务读取。Hermes API 任务携带稳定会话 ID 与幂等键；未知执行状态不自动重发。跨入口私人身份仅通过 Hermes 管理员显式配置且经真实会话上下文复核的绑定共享。
 - 纯任务保持直接表达；情绪只影响外围语气，不得破坏事实、代码和命令，不能以冷落、拒绝互动、攻击或强制要求表现人格。
 - PAD 坐标以代码为准：P 为 [-1, 1]，A、D 为 [0, 1]。关键词结果是估计，不是心理诊断。
 - 固定人格基准保持只读，不根据用户情绪改变亲和度；历史 personality_drift 保留并逐日回归零。
+- 人格包、MCP、Hermes 和 DSH 构建共用上述人格配置优先级；本地配置损坏必须报错，不回退到维护者身份。Hermes 安装副本使用经校验的 JSON 快照。已有 `traits_ocean.json` 是保留的本机参数覆盖，安装器不修改它；不再从原始 Markdown 示例提取运行人格。
 - Hermes 状态使用散列身份隔离、文件锁和原子替换；损坏状态必须报错，不得静默重置。
 - 诊断日志不写原始对话。Hermes companion 状态中的用户授权记忆与跟进路由、MCP Markdown 记忆均为私有数据，不得宣称已经脱敏；仅数值轨迹不含原文。
 - 陪伴工具身份来自宿主会话，禁止模型指定用户；主动跟进必须有当前用户明确授权，遵守免打扰、频率限制和宿主注入权限。接受入队不等于消息送达。
+- 自主活动由 Hermes 插件唯一调度；部署者通过独立 life 配置一次设定允许动作、资料范围、有效期与预算，模型不能扩大许可或修改预算。每次调用前复核许可；未知费用暂停新增后台活动，保留普通用户对话。对外联系仅可进入配置中明确授权的目标与额度，不从阅读许可推导发送权限。
+- 自主观察只来自宿主真实工具结果，保留来源引用；模型解释、角色设定与计划不升级为已发生事实。日记与自述由模型生成并引用已有来源；DSH 只读展示，不发起第二套自主循环。
+- Hermes 私人陪伴层只向本地 CLI 或经宿主上下文核验的本人私聊开放；群聊、来源缺失或身份不匹配时不读取私人状态、不开放陪伴工具。API owner 的显式管理员绑定仅适用于本人独占的 Hermes profile／密钥；其他跨平台身份绑定与群聊记忆另行设计，不能仅凭同名或用户 ID 共用。
 - 共享路径来自 mcp-server/src/utils.ts；不能依赖 process.cwd() 定位项目数据。
 
 ## 修改与验证
@@ -29,6 +39,8 @@ xiaonuan 是小暖人格与情绪交互工程。`mcp-server/` 是实现子模块
 先搜索调用方并复现具体错误，再做最小修复；不得覆盖用户运行数据。跨模块修复覆盖实际调用链与失败路径。
 
 标准检查：在 mcp-server/ 运行 npm ci，然后 npm test；提交交付前运行 git diff --check。无独立 lint 配置，TypeScript 检查由构建完成。
+
+涉及 DSH 插件时，另按 dsh-plugin/README.md 用 Node >=24.9.0 完成构建、测试和打包；验证使用隔离的 DSH_HOME，不改真实 profile。
 
 回归数据仅放入 .tmp/soul-regression/；验证不操作真实 Hermes home、不启用系统服务，也不向微信发送消息。部署安装与服务启用是不同动作，除非任务授权部署，否则只交付本地修复。
 

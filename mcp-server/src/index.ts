@@ -6,17 +6,16 @@ import { XiaoNuanServer } from './server.js';
 async function main() {
     const server = new XiaoNuanServer();
     const transport = new StdioServerTransport();
-    process.stdin.on('data', (chunk) => {
-        const text = chunk.toString().trim();
-        if (text.length > 0) {
-            console.error('[xiaonuan] stdin:', text);
-        }
-    });
+    // stdin carries JSON-RPC tool arguments and user memory text; never echo it to logs.
     await server.connect(transport);
     console.error('[xiaonuan] MCP server connected (stdio). Press Ctrl+C to stop.');
     if (process.env.XIAONUAN_HEARTBEAT === '1') {
         setInterval(() => {
-            console.error('[xiaonuan] heartbeat: server running');
+            const s = server.getStats();
+            const last = s.lastOkAt === null ? 'never' : new Date(s.lastOkAt).toISOString();
+            console.error(
+                `[xiaonuan] heartbeat: calls=${s.calls} ok=${s.ok} failed=${s.failed} last_ok=${last}`
+            );
         }, 10000);
     }
     process.stdin.resume();

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "enabled": false,
+  "workspace_roots": [],
+  "priority": ["codex", "claude", "deepseek", "kimi"],
+  "providers": {
+    "codex": {"enabled": true, "executable": "codex"},
+    "claude": {"enabled": true, "executable": "claude"},
+    "deepseek": {"enabled": true, "executable": "dsh"},
+    "kimi": {"enabled": true, "executable": "kimi"}
+  }
+}

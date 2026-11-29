@@ -1,4 +1,4 @@
-import { IntentType } from '../types.js';
+import { IntentType, ResponseNeed } from '../types.js';
 
 interface TaskIndicators {
     verbs: string[];
@@ -36,7 +36,44 @@ const EMOTION_INDICATORS = {
     ]
 };
 
+function unquoted(query: string): string {
+    return query.replace(/```[\s\S]*?```|`[^`]*`|“[^”]*”|「[^」]*」|‘[^’]*’|"[^"]*"|'[^']*'/g, ' ');
+}
+
+// Hints only: quoted/reported speech and ambiguous negations cannot request support.
+export function classifyResponseNeed(query: string): ResponseNeed | null {
+    let need: ResponseNeed | null = null;
+    const patterns: [ResponseNeed, RegExp][] = [
+        ['listen', /(?:只想|想)(?:说说|聊聊)|听我说|陪我(?:坐|待|呆|聊|一会|一下)|(?:别|不要|不用)(?:再)?(?:给(?:我)?建议|分析|解决)/g],
+        ['comfort', /安慰我|抱抱(?:我)?/g],
+        ['advice', /给我(?:一些|一点|具体)?建议|我该怎么办/g],
+        ['action', /(?:帮我|请你?|麻烦你?|直接)(?:先|再)?(?:写|做|查|整理|修复|分析|解释|翻译|计算|生成|搜索|总结|检查|安排|完成|执行)|^(?:解释|翻译|分析|计算|检查)/g],
+    ];
+    for (const clause of unquoted(query).split(/[，,。.!！?？;；\n]|但是|不过|算了/)) {
+        if (/如果|假如|假设|比如|例如|(?:朋友|他|她|别人)(?:说|让|要)/.test(clause)) continue;
+        const matches = patterns.flatMap(([value, pattern]) =>
+            [...clause.matchAll(pattern)].map(match => ({ value, index: match.index!, text: match[0] }))
+        ).sort((a, b) => a.index - b.index);
+        let matchedEnd = -1;
+        let taskRequested = false;
+        for (const match of matches) {
+            if (match.index < matchedEnd || taskRequested) continue;
+            matchedEnd = match.index + match.text.length;
+            const prefix = clause.slice(0, match.index);
+            const negated = /(?:别|不|不要|不用|不必|不太想|不想|不需要|无需|不是)(?:再|先|急着|你|给我|让你|想|要|来|去|帮我|\s)*$/.test(prefix);
+            need = negated ? 'auto' : match.value;
+            // In "解释安慰我是什么意思", the support words are the task's object.
+            // A later clause can still change the request explicitly.
+            taskRequested = need === 'action';
+        }
+    }
+    return need;
+}
+
 export function classifyIntent(query: string): IntentType {
+    const need = classifyResponseNeed(query);
+    if (need === 'listen' || need === 'comfort') return 'emotion';
+    query = unquoted(query);
     const taskScore = calculateTaskScore(query);
     const emotionScore = calculateEmotionScore(query);
 

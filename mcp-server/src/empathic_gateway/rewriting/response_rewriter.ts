@@ -1,11 +1,12 @@
 import { PADVector, GatewayMeta } from '../types.js';
-import { getMatchingStrategy, selectTemplate } from './strategy.js';
+import { selectTemplate } from './strategy.js';
 
 export interface RewriteOptions {
     preserveTechnical?: boolean;
     addEmotionalWrapper?: boolean;
     maxWrapperLength?: number;
     personaTone?: string;
+    personaName?: string;
 }
 
 export function rewriteResponse(
@@ -19,8 +20,16 @@ export function rewriteResponse(
         preserveTechnical = true,
         addEmotionalWrapper = true,
         maxWrapperLength = 200,
-        personaTone = 'default'
+        personaTone = 'default',
+        personaName = '小暖'
     } = options;
+
+    // Respect the current request; the model's answer already supplies listening,
+    // advice or action. Safety handling remains independent of stylistic wrapping.
+    if (interventionType !== 'safety_protocol' && (meta.intent_type === 'task' ||
+        (meta.response_need && meta.response_need !== 'comfort'))) {
+        return originalResponse;
+    }
 
     const hasCodeBlocks = /```[\s\S]*?```/.test(originalResponse);
     let intensity = meta.rewrite_intensity;
@@ -42,7 +51,7 @@ export function rewriteResponse(
     }
 
     if (interventionType === 'safety_protocol') {
-        return wrapWithSafety(originalResponse, wrapper, meta);
+        return wrapWithSafety(originalResponse, wrapper, personaName);
     }
 
     if (intensity < 0.2) {
@@ -50,10 +59,10 @@ export function rewriteResponse(
     }
 
     if (preserveTechnical || hasCodeBlocks) {
-        return insertEmotionalWrapperWithCodeGuard(originalResponse, wrapper, intensity);
+        return insertEmotionalWrapperWithCodeGuard(originalResponse, wrapper, intensity, personaName);
     }
 
-    return blendResponse(originalResponse, wrapper, intensity);
+    return blendResponse(originalResponse, wrapper, intensity, personaName);
 }
 
 function applyPersonaTone(wrapper: string, personaTone: string): string {
@@ -81,8 +90,8 @@ function applyPersonaTone(wrapper: string, personaTone: string): string {
     return wrapper;
 }
 
-function wrapWithSafety(originalResponse: string, wrapper: string, meta: GatewayMeta): string {
-    const safetyPrefix = `[小暖 - 情感陪护] ${wrapper}\n\n`;
+function wrapWithSafety(originalResponse: string, wrapper: string, personaName: string): string {
+    const safetyPrefix = `[${personaName} - 情感陪护] ${wrapper}\n\n`;
     
     return safetyPrefix + originalResponse;
 }
@@ -109,17 +118,18 @@ function addWarmTone(response: string, personaTone: string = 'default'): string 
 function insertEmotionalWrapper(
     originalResponse: string,
     wrapper: string,
-    intensity: number
+    intensity: number,
+    personaName: string
 ): string {
     if (!wrapper) {
         return originalResponse;
     }
 
-    const emotionalSuffix = `\n\n[小暖] ${wrapper}`;
+    const emotionalSuffix = `\n\n[${personaName}] ${wrapper}`;
 
     if (intensity > 0.7) {
-        const emotionalPrefix = `[小暖] ${wrapper}\n\n`;
-        return emotionalPrefix + originalResponse + emotionalSuffix;
+        const emotionalPrefix = `[${personaName}] ${wrapper}\n\n`;
+        return emotionalPrefix + originalResponse;
     }
 
     return originalResponse + emotionalSuffix;
@@ -128,10 +138,11 @@ function insertEmotionalWrapper(
 function insertEmotionalWrapperWithCodeGuard(
     originalResponse: string,
     wrapper: string,
-    intensity: number
+    intensity: number,
+    personaName: string
 ): string {
     const { protectedText, codeBlocks } = protectCodeBlocks(originalResponse);
-    const rewritten = insertEmotionalWrapper(protectedText, wrapper, intensity);
+    const rewritten = insertEmotionalWrapper(protectedText, wrapper, intensity, personaName);
     return restoreCodeBlocks(rewritten, codeBlocks);
 }
 
@@ -156,7 +167,8 @@ function restoreCodeBlocks(text: string, codeBlocks: string[]): string {
 function blendResponse(
     originalResponse: string,
     wrapper: string,
-    intensity: number
+    intensity: number,
+    personaName: string
 ): string {
     if (!wrapper) {
         return originalResponse;
@@ -166,7 +178,7 @@ function blendResponse(
     const technicalPart = originalResponse.slice(0, blendPoint);
     const restPart = originalResponse.slice(blendPoint);
 
-    return `${technicalPart}\n\n[小暖] ${wrapper} ${restPart}`;
+    return `${technicalPart}\n\n[${personaName}] ${wrapper} ${restPart}`;
 }
 
 export function injectEmotionFeedback(

@@ -26,11 +26,20 @@ interface ResourceDefinition {
     description?: string;
 }
 
+// Counters only: tool names and outcomes are recorded, arguments and user content never are.
+export interface ServerStats {
+    calls: number;
+    ok: number;
+    failed: number;
+    lastOkAt: number | null;
+}
+
 export class XiaoNuanServer {
     private server: Server;
 
     private tools: ToolDefinition[] = [];
     private toolHandlers: Map<string, (params: any) => Promise<any>> = new Map();
+    private stats: ServerStats = { calls: 0, ok: 0, failed: 0, lastOkAt: null };
 
     private resources: ResourceDefinition[] = [];
     private resourceHandlers: Map<string, (uri: string) => Promise<any>> = new Map();
@@ -96,7 +105,10 @@ export class XiaoNuanServer {
 
             try {
                 console.error(`[xiaonuan] tools/call -> ${name}`);
+                this.stats.calls += 1;
                 const result = await handler(args ?? {});
+                this.stats.ok += 1;
+                this.stats.lastOkAt = Date.now();
                 console.error(`[xiaonuan] tools/call -> ${name} (ok)`);
                 return {
                     content: [
@@ -107,6 +119,7 @@ export class XiaoNuanServer {
                     ]
                 };
             } catch (error: any) {
+                this.stats.failed += 1;
                 console.error(`[xiaonuan] tools/call -> ${name} (error)`, error);
                 return {
                     isError: true,
@@ -154,6 +167,10 @@ export class XiaoNuanServer {
                 throw new Error(`Error reading resource ${uri}: ${error.message}`);
             }
         });
+    }
+
+    getStats(): ServerStats {
+        return { ...this.stats };
     }
 
     async connect(transport: any) {

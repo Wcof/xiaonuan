@@ -1,10 +1,9 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { projectRoot } from '../../utils.js';
+import { loadPersona, PersonaAI } from '../../persona.js';
 
-export interface PersonaConfig {
-    traits: Record<string, number>;
-    tone_templates: Record<string, string>;
+export interface PersonaConfig extends PersonaAI {
     behavior_patterns: Record<string, any>;
 }
 
@@ -45,32 +44,6 @@ export interface SourceAdapterConfig {
     // 方式A: Claude官方加载 SKILL.md（项目根目录）
     // 方式B: MCP模式使用 src/ 目录
 }
-
-// 备用默认值 - 仅在源文件不存在或解析失败时使用
-// 所有配置应优先从 src/ 目录下的源文件提取
-const FALLBACK_TRAITS = {
-    openness: 0.6,
-    conscientiousness: 0.7,
-    extraversion: 0.5,
-    agreeableness: 0.8,
-    neuroticism: 0.3
-};
-
-const FALLBACK_TONE_TEMPLATES = {
-    default: '好的呢，{response}',
-    sweet: '哎呀，{response}～爱你哦',
-    playful: '嘿嘿，{response} 才好玩呢',
-    depressed: '嗯...{response}',
-    strict: '{response}，请严格执行。'
-};
-
-const FALLBACK_MASTER: MasterProfile = {
-    name: '李燈辉',
-    nicknames: ['辉辉', '宝宝'],
-    timezone: 'Asia/Shanghai',
-    labels: [],
-    summary: ''
-};
 
 const FALLBACK_SECURITY: SecurityPolicy = {
     public_paths: [
@@ -123,112 +96,16 @@ export class SourceAdapter {
     }
 
     private async loadSourceConfig(): Promise<SourceConfig> {
+        const runtime = await loadPersona();
         const config: SourceConfig = {
-            persona: await this.loadPersonaConfig(),
-            master: await this.loadMasterProfile(),
+            persona: { ...runtime.ai, behavior_patterns: {} },
+            master: { name: runtime.master.name, nicknames: runtime.master.nickname,
+                timezone: runtime.master.timezone, labels: [], summary: '' },
             memory: await this.loadMemoryPolicy(),
             security: await this.loadSecurityPolicy()
         };
 
         return config;
-    }
-
-    private async loadPersonaConfig(): Promise<PersonaConfig> {
-        // 从源文件 soul_base.md 提取人格配置
-        try {
-            const soulBasePath = path.join(this.srcPath, 'soul_base.md');
-            const content = await fs.readFile(soulBasePath, 'utf-8');
-            
-            const traits: Record<string, number> = { ...FALLBACK_TRAITS };
-            const toneTemplates: Record<string, string> = { ...FALLBACK_TONE_TEMPLATES };
-            const behaviorPatterns: Record<string, any> = {};
-            
-            // 文档包含漂移等示例，不能把第一个 JSON 块当成人格基准。
-            for (const match of content.matchAll(/```json\s*([\s\S]*?)```/g)) {
-                let parsed;
-                try {
-                    parsed = JSON.parse(match[1]);
-                } catch {
-                    continue;
-                }
-                if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue;
-                for (const key of Object.keys(FALLBACK_TRAITS)) {
-                    const value = parsed[key];
-                    if (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1) {
-                        traits[key] = value;
-                    }
-                }
-                if (parsed.tone_templates && typeof parsed.tone_templates === 'object') {
-                    for (const [key, value] of Object.entries(parsed.tone_templates)) {
-                        if (typeof value === 'string' && value.includes('{response}')) {
-                            toneTemplates[key] = value;
-                        }
-                    }
-                    Object.assign(behaviorPatterns, parsed);
-                }
-            }
-
-            return {
-                traits,
-                tone_templates: toneTemplates,
-                behavior_patterns: behaviorPatterns
-            };
-        } catch (error) {
-            console.warn('[SourceAdapter] 加载 persona 配置失败，使用默认值:', error);
-            return {
-                traits: FALLBACK_TRAITS,
-                tone_templates: FALLBACK_TONE_TEMPLATES,
-                behavior_patterns: {}
-            };
-        }
-    }
-
-    private async loadMasterProfile(): Promise<MasterProfile> {
-        // 从源文件 master_base.md 提取主人信息
-        try {
-            const masterBasePath = path.join(this.srcPath, 'master_base.md');
-            const content = await fs.readFile(masterBasePath, 'utf-8');
-            
-            const profile: MasterProfile = { ...FALLBACK_MASTER };
-            
-            const nameMatch = content.match(/\*\*姓名\*\*[：:]\s*(\S+)/);
-            if (nameMatch) {
-                profile.name = nameMatch[1];
-            }
-            
-            const nicknameMatch = content.match(/\*\*昵称\*\*[：:]\s*([^\n]+)/);
-            if (nicknameMatch) {
-                profile.nicknames = nicknameMatch[1].split(/[、,]/).map(s => s.trim());
-            }
-            
-            const timezoneMatch = content.match(/\*\*时区\*\*[：:]\s*(\S+)/);
-            if (timezoneMatch) {
-                profile.timezone = timezoneMatch[1];
-            }
-            
-            const labelsMatch = content.match(/\*\*标签\*\*[：:]\s*([^\n]+)/);
-            if (labelsMatch) {
-                profile.labels = labelsMatch[1].split(/[、,]/).map(s => s.trim());
-            }
-            
-            const summaryMatch = content.match(/\*\*简介\*\*[：:]\s*([^\n]+)/);
-            if (summaryMatch) {
-                profile.summary = summaryMatch[1].trim();
-            }
-            
-            if (profile.labels.length === 0) {
-                profile.labels = ['AI 伴侣', '个人秘书', '赛博朋克'];
-            }
-            
-            if (!profile.summary) {
-                profile.summary = `${profile.name}的专属情感伴侣与智能秘书`;
-            }
-
-            return profile;
-        } catch (error) {
-            console.warn('[SourceAdapter] 加载 master 配置失败，使用默认值');
-            return FALLBACK_MASTER;
-        }
     }
 
     private buildDefaultMemoryPolicy(): MemoryPolicy {
@@ -355,16 +232,7 @@ export class SourceAdapter {
 
     getConfig(): SourceConfig {
         if (!this.config) {
-            return {
-                persona: {
-                    traits: FALLBACK_TRAITS,
-                    tone_templates: FALLBACK_TONE_TEMPLATES,
-                    behavior_patterns: {}
-                },
-                master: FALLBACK_MASTER,
-                memory: this.buildDefaultMemoryPolicy(),
-                security: FALLBACK_SECURITY
-            };
+            throw new Error('SourceAdapter must be initialized before reading configuration');
         }
         return this.config;
     }
@@ -378,11 +246,11 @@ export class SourceAdapter {
     }
 
     getMemoryPolicy(): MemoryPolicy {
-        return this.getConfig().memory;
+        return this.config?.memory ?? this.buildDefaultMemoryPolicy();
     }
 
     getSecurityPolicy(): SecurityPolicy {
-        return this.getConfig().security;
+        return this.config?.security ?? FALLBACK_SECURITY;
     }
 
     isPathAccessible(filePath: string, operation: 'read' | 'write'): boolean {

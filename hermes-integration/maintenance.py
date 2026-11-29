@@ -2,8 +2,9 @@ import importlib.util
 from pathlib import Path
 import os
 import sys
+from portable import default_home
 
-home = Path(os.environ.get('HERMES_HOME', Path.home() / '.hermes'))
+home = default_home()
 spec = importlib.util.spec_from_file_location('xiaonuan_soul_maintenance', home / 'plugins/xiaonuan-soul/__init__.py')
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)

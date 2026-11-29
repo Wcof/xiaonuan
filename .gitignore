@@ -33,6 +33,7 @@ venv/
 *.tmp
 .cache/
 .tmp/
+config/persona.local.json
 logs/
 mcp-server/gateway_data/
 data/soul/soul_variable/
