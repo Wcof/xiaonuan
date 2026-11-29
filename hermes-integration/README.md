@@ -1,8 +1,10 @@
 # Hermes Soul 运行机制
 
-本目录复用项目的 TypeScript 情绪算法，通过 Hermes 原生生命周期接入。私有安装、新宿主下载及新用户人格引导见 [安装手册](../docs/installation.md)；预构建包见 [服务器安装](../docs/server-installation.md)。Python 实现采用标准库；系统需提供 IANA 时区数据。Hermes Soul 当前版本为 `1.5.1`，Hermes 是日常对话、私人记忆和自主活动的主运行时；DSH 是可选编程和日常入口。
+本目录复用项目的 TypeScript 情绪算法，通过 Hermes 原生生命周期接入。私有安装、新宿主下载及新用户人格引导见 [安装手册](../docs/installation.md)；预构建包见 [服务器安装](../docs/server-installation.md)。Python 实现采用标准库；系统需提供 IANA 时区数据。Hermes Soul 当前版本为 `1.5.2`，Hermes 是日常对话、私人记忆和自主活动的主运行时；DSH 是可选编程和日常入口。
 
 人格段落在配置 JSON 前明确给出助手名字、昵称和角色，并区分 Hermes 执行宿主及底层模型来源。更新插件后，新会话才读取新的固定段落；在微信发送 `/new` 后用“你是谁”验证。自我介绍采用配置身份，明确询问模型与供应商时保持真实；不会改写宿主 `SOUL.md`。
+
+用户身份来自当前私聊授权保存的事实，安装包不迁移旧个人资料。陪伴上下文中的 `saved_memory_count` 是完整事实条数，`memories` 是本轮有限召回，`memory_paused` 表示记录是否暂停；`prior_completed_turns` 来自同一隔离身份的持久计数，不代表插件之外的全部交往。查询身份或旧事而召回不足时，有已存事实就先用 `xiaonuan_companion` 的 `list` 核对；空记忆或新会话不能作为初次相识的依据。群聊和未核验来源仍不暴露这些私人状态。
 
 `xiaonuan_coding` 检查同机专业 CLI 并准备原生终端参数，支持 Codex、Claude Code、官方 DSH CLI 与 Kimi；执行、审批与进程管理归 Hermes。配置默认关闭，不安装软件、不处理密钥。完整流程见 [专业编程 CLI](../docs/coding-cli.md)。
 

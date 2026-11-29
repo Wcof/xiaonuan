@@ -502,6 +502,44 @@ with tempfile.TemporaryDirectory(prefix='companion-', dir=scratch) as temp:
     assert not any(t.name == 'xiaonuan-followups' and t.is_alive() for t in threading.enumerate())
 print('PASS: longitudinal recall, correction, forgetting, preferences, recent context, isolation, consent, quiet hours, cancellation, retries, concurrency, stable persona, privacy, unload')
 
+with tempfile.TemporaryDirectory(prefix='memory-inventory-', dir=scratch) as temp:
+    m = load(Path(temp)); host = Host(); m.register(host); tool = host.tools['xiaonuan_companion']
+    a, ctx = begin('我是谁', session='first')
+    assert ctx['companion']['saved_memory_count'] == 0
+    assert ctx['companion']['prior_completed_turns'] == 0
+    assert not ctx['companion']['memory_paused']; end(a)
+    a, ctx = begin('我是谁', session='second')
+    assert ctx['companion']['saved_memory_count'] == 0
+    assert ctx['companion']['prior_completed_turns'] == 1, 'A new session must not erase prior interaction evidence'
+    end(a)
+    a, _ = begin('请记住，我叫测试甲')
+    assert call('remember', key='姓名', evidence=a['user_message'])['ok']; end(a)
+    host.close()
+    m = load(Path(temp)); host = Host(); m.register(host); tool = host.tools['xiaonuan_companion']
+    a, ctx = begin('我是谁', session='after-restart')
+    assert ctx['companion']['memories'] == [], 'Identity wording need not lexically match a saved name'
+    assert ctx['companion']['saved_memory_count'] == 1, 'No lexical hit must not mean no saved facts'
+    assert ctx['companion']['prior_completed_turns'] == 3
+    assert '测试甲' in call('list', session='after-restart')['memories']['姓名']['text']; end(a)
+    a, ctx = begin('我是谁', user='bob', session='b')
+    assert ctx['companion']['saved_memory_count'] == ctx['companion']['prior_completed_turns'] == 0
+    assert call('list', session='b')['memories'] == {}; end(a)
+    a, ctx = begin('我是谁', scope='group')
+    assert not ctx and 'saved_memory_count' not in m.pre_llm_call(**a)['context']; end(a)
+    a, _ = begin('忘了我')
+    assert call('forget_all', evidence=a['user_message'])['ok']; end(a)
+    a, ctx = begin('我是谁', session='after-forget')
+    assert ctx['companion']['saved_memory_count'] == 0 and ctx['companion']['memory_paused']
+    assert ctx['companion']['prior_completed_turns'] > 0; end(a)
+    for bad in (-1, True, '3'):
+        try:
+            m._companion.context({'turn_count': bad}, '我是谁', [], 'mixed')
+            raise AssertionError('Invalid counts must not become evidence of prior interaction')
+        except ValueError:
+            pass
+    host.close()
+print('PASS: memory inventory, empty recall, cross-session interaction evidence, restart, private isolation and paused memory')
+
 with tempfile.TemporaryDirectory(prefix='memory-revisions-', dir=scratch) as temp:
     m = load(Path(temp)); host = Host(); m.register(host); tool = host.tools['xiaonuan_companion']
     a, _ = begin('请记住，我周五有面试')
