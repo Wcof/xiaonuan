@@ -13,7 +13,7 @@ Hermes 是主运行时，负责日常对话、私人记忆、能力执行和自�
 
 DeepSeek Harness Desktop 提供“小暖 · Hermes 日常”和“小暖 · DSH 编程”两个预设：前者将当前文本交给 Hermes，后者使用 DSH 模型和编程工具。用户明确选择执行入口，不按关键词切换预设；DSH 不创建第二套私人记忆或自主循环。Hermes 安装无需同时安装 DSH。
 
-服务器预构建安装包为 `dist/xiaonuan-server-1.5.0.zip`，附 SHA-256 文件；安装方法见 [服务器安装包说明](docs/server-installation.md)。包内保留 AI 人格，使用者资料采用中性模板，不带本机私人资料、运行数据或凭据。解压后可运行 `python3 verify.py` 做离线检查，再由使用者安装到服务器。
+服务器预构建安装包为 `dist/xiaonuan-server-1.5.1.zip`，附 SHA-256 文件；安装方法见 [服务器安装包说明](docs/server-installation.md)。包内保留 AI 人格，使用者资料采用中性模板，不带本机私人资料、运行数据或凭据。解压后可运行 `python3 verify.py` 做离线检查，再由使用者安装到服务器。
 
 ## 当前入口
 
@@ -63,7 +63,7 @@ systemctl --user restart hermes-gateway.service
 
 安装器默认使用 `HERMES_HOME`，未设置时 Unix 使用 `~/.hermes`，Windows 使用 `%LOCALAPPDATA%/hermes`。可通过 `--home` 和 `--units` 指定安装目录和 systemd 用户单元目录。`--service-mode auto` 在 Linux 生成 systemd 单元，其他平台使用 portable。它记录实际 Node 与 Python 路径，每次创建独立运行副本，更新前备份已有插件和同名单元；不修改模型、认证、`config.yaml`、`SOUL.md` 或用户状态。安装命令本身不会启用插件、启动定时器或重启服务，后面的命令才执行这些动作。portable 的维护命令保存在 runtime 的 `maintenance.json`。
 
-已有 NAS 上的临时部署不会随本仓库改动自动更新。重复安装后需重新加载单元并重启 Hermes。systemd 用户会话退出后的运行时长由主机的用户服务配置决定。
+已有 NAS 上的临时部署不会随本仓库改动自动更新。重复安装后需重新加载单元，并通过宿主支持的插件热重载或重启 Hermes 加载新代码；已有对话再用 `/new` 刷新人格提示。systemd 用户会话退出后的运行时长由主机的用户服务配置决定。
 
 检查状态：
 
@@ -89,7 +89,9 @@ Hermes 模型可通过 `xiaonuan_companion` 工具保存用户明确要求记住
 
 `config/persona.yaml` 是私有安装的默认人格来源；存在 `config/persona.local.json` 时，优先使用本地完整配置。两者通过同一运行校验器提供身份、性格表达、边界、默认 OCEAN 参数和 MCP 语气模板，损坏配置不会静默回退。原始 Markdown 继续提供记忆与安全规则，不再充当运行人格配置。MCP 的自我介绍和回应署名使用配置中的名称；明确要求倾听、建议、行动或拒绝安慰时，不额外拼接普通安慰模板，危机处理保持独立。
 
-修改人格配置后，人格包需重新生成，MCP 需重启进程；Hermes 需重新安装并重启插件所在宿主。Hermes 安装器先校验配置，再将 JSON 快照保存到独立运行副本中，运行时不需要 YAML 依赖。已有的 `state/xiaonuan-soul/soul_configuration/traits_ocean.json` 参数覆盖继续生效，安装器不会覆盖。快照包含本机配置，按私有文件管理；Hermes 的共享人格提示仅注入 AI 配置，不注入本机 `master` 档案。
+修改人格配置后，人格包需重新生成，MCP 需重启进程；Hermes 需重新安装，再热重载插件或重启宿主。Hermes 安装器先校验配置，再将 JSON 快照保存到独立运行副本中，运行时不需要 YAML 依赖。已有的 `state/xiaonuan-soul/soul_configuration/traits_ocean.json` 参数覆盖继续生效，安装器不会覆盖。快照包含本机配置，按私有文件管理；Hermes 的共享人格提示仅注入 AI 配置，不注入本机 `master` 档案。
+
+Hermes 人格提示明确区分助手身份、执行宿主和底层模型：日常自我介绍使用配置中的名字与角色，询问技术来源时如实说明。更新后需在消息渠道发送 `/new` 开始新会话，以刷新宿主缓存的人格提示；重置确认仍由 Hermes 显示模型信息，不代表小暖身份失效。身份效果应再用普通消息“你是谁”验证。
 
 MCP 客户端使用 `node` 启动本项目的 `mcp-server/dist/index.js` 绝对路径；不要把它当作网络监听服务。规则、数据和日志路径相对于项目根目录解析，不依赖客户端工作目录。
 

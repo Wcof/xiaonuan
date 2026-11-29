@@ -7,7 +7,7 @@ import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '1.5.0'
+VERSION = '1.5.1'
 MODULES = ['__init__.py', 'analyze.mjs', 'coding.py', 'companion.py', 'host-check.py',
            'identity-admin.py', 'identity_binding.py', 'install.py', 'life-admin.py',
            'life.py', 'maintenance.py', 'memory.py', 'outbox.py', 'plugin.yaml', 'portable.py']

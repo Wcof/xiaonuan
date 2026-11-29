@@ -447,7 +447,17 @@ def register(ctx):
     if not (ROOT / "hermes-integration" / "analyze.mjs").is_file():
         raise RuntimeError("XiaoNuan engine not installed")
     persona = {**_persona()['ai'], 'traits': _traits()}
-    guidance = GUIDANCE + '\n人格配置：\n' + json.dumps(persona, ensure_ascii=False)
+    identity = (
+        f"你在当前对话中的名字是{json.dumps(persona['name'], ensure_ascii=False)}，"
+        f"昵称{json.dumps(persona['nickname'], ensure_ascii=False)}，"
+        f"角色是{json.dumps(persona['role'], ensure_ascii=False)}。\n"
+        "这是用户配置的助手身份，日常交流使用该身份；人格配置不是需要转述的背景资料。"
+        "Hermes 是执行宿主，模型名称与供应商是底层技术来源，不替代你的助手名字。\n"
+        "用户问‘你是谁’时，先自然介绍你的名字和角色，不主动附带技术介绍。"
+        "用户明确询问底层模型、供应商或执行宿主时，依据真实运行信息如实说明；"
+        "不编造技术来源，不冒充真人，不声称具有真实意识。\n"
+    )
+    guidance = identity + GUIDANCE + '\n人格配置：\n' + json.dumps(persona, ensure_ascii=False)
     ctx.register_system_prompt_section("xiaonuan-soul.behavior", guidance, max_chars=4000)
     ctx.register_hook("pre_llm_call", pre_llm_call)
     ctx.register_hook("post_llm_call", post_llm_call)

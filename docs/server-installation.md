@@ -1,6 +1,6 @@
 # 服务器安装包说明
 
-交付物为 `xiaonuan-server-1.5.0.zip`，内含预构建 Hermes Soul 插件及共享情绪引擎、人格初始化和离线检查。保留小暖的 AI 人格，使用者资料采用中性模板；不含维护者 `master` 资料、密钥、对话、状态、日志、Git 历史或 node_modules。可选 Desktop 包为 `dsh-xiaonuan-0.2.0.tgz`，两者分别安装。
+交付物为 `xiaonuan-server-1.5.1.zip`，内含预构建 Hermes Soul 插件及共享情绪引擎、人格初始化和离线检查。保留小暖的 AI 人格，使用者资料采用中性模板；不含维护者 `master` 资料、密钥、对话、状态、日志、Git 历史或 node_modules。可选 Desktop 包为 `dsh-xiaonuan-0.2.0.tgz`，两者分别安装。
 
 ## 服务器前置条件
 
@@ -12,7 +12,7 @@ Linux／Ubuntu、macOS、Windows 都有对应路径与锁实现。Windows 的数
 
 ## 解压与离线检查
 
-将 ZIP 和 `.sha256` 上传到服务器，校验下载完整性并解压到自己的目录。此校验不是发行签名。进入解压的 `xiaonuan-server-1.5.0` 目录，执行：
+将 ZIP 和 `.sha256` 上传到服务器，校验下载完整性并解压到自己的目录。此校验不是发行签名。进入解压的 `xiaonuan-server-1.5.1` 目录，执行：
 
 ```bash
 python3 verify.py
@@ -79,7 +79,7 @@ systemctl --user enable --now xiaonuan-soul-decay.timer xiaonuan-soul-reflection
 
 ## 服务器验收
 
-1. 离线检查成功；插件列表中启用 `xiaonuan-soul`，能调用 `xiaonuan_companion`、`xiaonuan_life` 和 `xiaonuan_coding`。
+1. 离线检查成功；插件列表中启用 `xiaonuan-soul`，能调用 `xiaonuan_companion`、`xiaonuan_life` 和 `xiaonuan_coding`。微信发送 `/new` 后，再发普通消息“你是谁”，确认回答使用配置中的助手名字；另外询问底层模型时应如实回答。`/new` 的模型信息是宿主回执，不是人格自我介绍；`/newsession` 不是本次验收宿主的有效命令。
 2. 用合成事项验证记住、更正、遗忘和重开会话；普通对话不启动专业 CLI。
 3. 在独立测试项目发起一个编程任务：确认选择的 CLI、真实目录、原生审批、输出、退出状态和改动；实际运行测试，不能只看模型说“完成”。
 4. 验证缺失工具、错误目录、拒绝审批、中断和进程停止；已启动任务不被其他 CLI 自动重复执行。

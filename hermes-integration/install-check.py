@@ -48,6 +48,8 @@ with tempfile.TemporaryDirectory(dir=scratch) as temp:
     assert snapshot.stat().st_mode & 0o777 == 0o600
     assert not (runtime.ROOT / 'mcp-server/node_modules').exists()
     assert configured['ai']['name'] in sections[0] and configured['ai']['guidance'][0] in sections[0]
+    assert sections[0].startswith('你在当前对话中的名字是' + json.dumps(configured['ai']['name'], ensure_ascii=False))
+    assert 'Hermes 是执行宿主' in sections[0] and '依据真实运行信息如实说明' in sections[0]
     assert json.dumps(configured['master'], ensure_ascii=False) not in sections[0], 'A local owner profile must not leak into remote users\' persona context'
     assert runtime._traits() == configured['ai']['traits']
     override = dict(configured['ai']['traits'], agreeableness=0.77)
@@ -114,6 +116,7 @@ with tempfile.TemporaryDirectory(dir=scratch) as temp:
         def register_system_prompt_section(self, name, text, max_chars): new_sections.append(text)
     new_runtime.register(NewContext())
     assert '独立伙伴' in new_sections[0] and '新使用者' not in new_sections[0]
+    assert new_sections[0].startswith('你在当前对话中的名字是"独立伙伴"'), 'Identity must use the installed persona, not a hard-coded name'
     for callback in unload: callback()
     portable_home = Path(temp) / 'portable-home'
     unused_units = Path(temp) / 'must-not-create-units'

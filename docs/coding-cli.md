@@ -1,6 +1,6 @@
 # Hermes 与专业编程 CLI
 
-Hermes Soul `1.5.0` 将 Hermes 作为日常对话、工具、私人记忆和自主生活的主体。专业编程 CLI 与 Hermes 安装在同一台机器；DeepSeek Harness Desktop 是可选渠道。此适配不从远端服务器操作另一台电脑的代码。
+Hermes Soul `1.5.1` 将 Hermes 作为日常对话、工具、私人记忆和自主生活的主体。专业编程 CLI 与 Hermes 安装在同一台机器；DeepSeek Harness Desktop 是可选渠道。此适配不从远端服务器操作另一台电脑的代码。
 
 ## 调用流程
 
