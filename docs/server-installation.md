@@ -1,8 +1,8 @@
 # 服务器安装包说明
 
-浏览器、文档、RSS、多账号邮箱和默认 skills 已随 `1.5.3` 打包，安装入口默认一次安装完整清单。范围、依赖和 AI 初始化指令见 [Hermes 扩展清单与初始化](hermes-addons.md)。
+浏览器、文档、RSS、多账号邮箱和默认 skills 已随 `1.5.5` 打包，安装入口默认一次安装完整清单。范围、依赖和 AI 初始化指令见 [Hermes 扩展清单与初始化](hermes-addons.md)。
 
-交付物为 `xiaonuan-server-1.5.3.zip`，内含预构建 Hermes Soul 插件及共享情绪引擎、人格初始化、扩展清单与离线检查。保留小暖的 AI 人格，使用者资料采用中性模板；不含维护者 `master` 资料、密钥、对话、状态、日志、Git 历史或 node_modules。可选 Desktop 包为 `dsh-xiaonuan-0.2.0.tgz`，两者分别安装。
+交付物为 `xiaonuan-server-1.5.5.zip`，内含预构建 Hermes Soul 插件及共享情绪引擎、人格初始化、扩展清单与离线检查。保留小暖的 AI 人格，使用者资料采用中性模板；不含维护者 `master` 资料、密钥、对话、状态、日志、Git 历史或 node_modules。可选 Desktop 包为 `dsh-xiaonuan-0.2.0.tgz`，两者分别安装。
 
 安装代码不等于迁移私人身份：新服务器没有自动获得你的姓名、旧对话或本机记忆。本人私聊可通过明确的“请记住……”建立资料，再重开会话验证；迁移旧资料须先确定来源、目标身份和范围，不能将 `master` 放入所有会话共享的系统提示。`/new` 不删除已保存的插件记忆。
 
@@ -16,7 +16,7 @@ Linux／Ubuntu、macOS、Windows 都有对应路径与锁实现。Windows 的数
 
 ## 解压与离线检查
 
-将 ZIP 和 `.sha256` 上传到服务器，校验下载完整性并解压到自己的目录。此校验不是发行签名。进入解压的 `xiaonuan-server-1.5.3` 目录，执行：
+将 ZIP 和 `.sha256` 上传到服务器，校验下载完整性并解压到自己的目录。此校验不是发行签名。进入解压的 `xiaonuan-server-1.5.5` 目录，执行：
 
 ```bash
 python3 verify.py
@@ -92,3 +92,5 @@ systemctl --user enable --now xiaonuan-soul-decay.timer xiaonuan-soul-reflection
 5. 若启用 Desktop，验证日常回复由 Hermes 返回、DSH 编程预设保留原生工具，以及网络断连后可查原任务、不重复提交。
 
 自主生活和外部联系仍默认关闭，启用需要另行填写预算、来源与目标许可；安装体验不要求开启。当前交付通过代码与隔离回归，真实服务器、供应商、CLI 登录及原生 Windows／Linux 运行应以这份验收结果为准。
+
+同一 Hermes home 的 Soul 更新使用独占事务锁，覆盖备份、运行副本和入口发布；锁等待最多 30 秒。锁文件存在不代表仍有安装进程，正常结束由操作系统释放锁，不要删除正在使用的锁文件。

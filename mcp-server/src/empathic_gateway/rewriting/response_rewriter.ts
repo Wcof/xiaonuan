@@ -91,7 +91,8 @@ function applyPersonaTone(wrapper: string, personaTone: string): string {
 }
 
 function wrapWithSafety(originalResponse: string, wrapper: string, personaName: string): string {
-    const safetyPrefix = `[${personaName} - 情感陪护] ${wrapper}\n\n`;
+    const safetyPrefix = `[${personaName} - 情感陪护] ${wrapper}\n` +
+        '你现在安全吗？如果你有立即伤害自己的危险，请联系当地急救服务，并找可信任的人陪着你。\n\n';
     
     return safetyPrefix + originalResponse;
 }

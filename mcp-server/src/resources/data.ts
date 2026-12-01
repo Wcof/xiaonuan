@@ -1,6 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { PATHS } from '../utils.js';
+import { topicRecords } from '../tools/memory.js';
 
 async function listMarkdownNames(dir: string): Promise<string[]> {
     const files = await fs.readdir(dir).catch(() => []);
@@ -53,7 +54,9 @@ export function registerDataResources(registerResource: (def: any, handler: any)
             const memoryKinds = ['memory_week', 'memory_month', 'memory_topic'];
             const recent = await Promise.all(memoryKinds.map(async (kind) => {
                 const dir = path.join(PATHS.memory, kind);
-                const files = await listMarkdownNames(dir);
+                const files = kind === 'memory_topic'
+                    ? [...new Set((await topicRecords(dir)).map(row => row.name + '.md'))].sort((a, b) => b.localeCompare(a))
+                    : await listMarkdownNames(dir);
                 return {
                     type: kind.replace('memory_', ''),
                     recent: files.slice(0, 5).map((f) => f.replace(/\.md$/, '')),

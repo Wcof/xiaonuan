@@ -1,5 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
+import { randomUUID } from 'node:crypto';
 import { PATHS, projectRoot } from '../utils.js';
 
 const IDENTITY_TYPES = new Set(['self', 'master', 'others']);
@@ -7,7 +8,7 @@ const DEFAULT_SELF_NAMES = new Set(['李小暖', '小暖', 'xiaonuan', 'XiaoNuan
 
 function isSafeNameSegment(value: string): boolean {
     // Keep names readable while blocking path traversal and path separators.
-    return !value.includes('..') && !value.includes('/') && !value.includes('\\') && value.trim().length > 0;
+    return !value.includes('..') && !value.includes('/') && !value.includes('\\') && !value.includes('\0') && value.trim().length > 0;
 }
 
 function extractSection(markdown: string, heading: string): string | null {
@@ -79,6 +80,31 @@ async function buildSelfIdentityFromSrc(): Promise<string | null> {
     return segments.join('\n').trim();
 }
 
+async function identityStats(file: string) {
+    try {
+        const stats = await fs.lstat(file);
+        if (stats.isSymbolicLink()) throw new Error('身份路径不能是符号链接。');
+        return stats;
+    } catch (error: any) { if (error.code === 'ENOENT') return null; throw error; }
+}
+
+async function ensureSelfIdentity(targetDir: string): Promise<string | null> {
+    const defaultFile = path.join(targetDir, '李小暖.md');
+    if (await identityStats(defaultFile)) return fs.readFile(defaultFile, 'utf8');
+    const generated = await buildSelfIdentityFromSrc();
+    if (!generated) return null;
+    await fs.mkdir(targetDir, { recursive: true, mode: 0o700 });
+    const temporary = path.join(targetDir, `.self-${randomUUID()}.tmp`);
+    try {
+        await fs.writeFile(temporary, generated, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
+        // Publish complete bytes exclusively; concurrent readers never see a partial file.
+        try { await fs.link(temporary, defaultFile); }
+        catch (error: any) { if (error.code !== 'EEXIST') throw error; }
+        await identityStats(defaultFile);
+        return await fs.readFile(defaultFile, 'utf8');
+    } finally { await fs.unlink(temporary).catch(() => {}); }
+}
+
 export function registerIdentityTool(registerTool: (def: any, handler: any) => void) {
     registerTool(
         {
@@ -105,30 +131,29 @@ export function registerIdentityTool(registerTool: (def: any, handler: any) => v
             if (typeof type !== 'string' || !IDENTITY_TYPES.has(type)) {
                 throw new Error('参数 type 无效，必须是 self/master/others。');
             }
+            if (name !== undefined && (typeof name !== 'string' || !isSafeNameSegment(name))) {
+                throw new Error('参数 name 无效，不能包含路径分隔符或空值。');
+            }
             const targetDir = path.join(PATHS.identity, type);
 
             try {
-                const stats = await fs.stat(targetDir).catch(() => null);
+                const stats = await identityStats(targetDir);
                 if (!stats || !stats.isDirectory()) {
+                    if (!stats && type === 'self' && (name === undefined || DEFAULT_SELF_NAMES.has(name))) {
+                        const generated = await ensureSelfIdentity(targetDir);
+                        if (generated) return generated;
+                    }
                     return `没有找到关于 ${type} 的身份信息文档区。`;
                 }
 
-                if (name) {
-                    if (typeof name !== 'string' || !isSafeNameSegment(name)) {
-                        throw new Error('参数 name 无效，不能包含路径分隔符或空值。');
-                    }
+                if (name !== undefined) {
                     // Read specific person
                     const targetFile = path.join(targetDir, `${name}.md`);
-                    const fileStats = await fs.stat(targetFile).catch(() => null);
+                    const fileStats = await identityStats(targetFile);
                     if (!fileStats || !fileStats.isFile()) {
                         if (type === 'self' && DEFAULT_SELF_NAMES.has(name)) {
-                            const generated = await buildSelfIdentityFromSrc();
-                            if (generated) {
-                                await fs.mkdir(targetDir, { recursive: true });
-                                const defaultFile = path.join(targetDir, '李小暖.md');
-                                await fs.writeFile(defaultFile, generated, 'utf-8');
-                                return generated;
-                            }
+                            const generated = await ensureSelfIdentity(targetDir);
+                            if (generated) return generated;
                         }
                         return `没有找到关于人物 "${name}" 的身份数据。`;
                     }
@@ -136,17 +161,12 @@ export function registerIdentityTool(registerTool: (def: any, handler: any) => v
                     return content;
                 } else {
                     // List all people in the type directory
-                    const files = await fs.readdir(targetDir);
-                    const markdownFiles = files.filter(f => f.endsWith('.md'));
+                    const files = await fs.readdir(targetDir, { withFileTypes: true });
+                    const markdownFiles = files.filter(f => f.isFile() && f.name.endsWith('.md')).map(f => f.name);
                     if (markdownFiles.length === 0) {
                         if (type === 'self') {
-                            const generated = await buildSelfIdentityFromSrc();
-                            if (generated) {
-                                await fs.mkdir(targetDir, { recursive: true });
-                                const defaultFile = path.join(targetDir, '李小暖.md');
-                                await fs.writeFile(defaultFile, generated, 'utf-8');
-                                return generated;
-                            }
+                            const generated = await ensureSelfIdentity(targetDir);
+                            if (generated) return generated;
                         }
                         return `身份类型 ${type} 下没有任何档案。`;
                     }

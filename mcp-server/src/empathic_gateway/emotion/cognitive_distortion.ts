@@ -26,9 +26,9 @@ export const COGNITIVE_DISTORTION_PATTERNS: Record<string, CognitiveDistortionCo
     },
     black_white_thinking: {
         patterns: [
-            /(?:\要么|不是...就是|非此即彼)/,
-            /(?:\全部|一点|根本|完全).*(?:\好|坏|对|错|成功|失败)/,
-            /(?:\不是|就不|休想).*/
+            /(?:我|自己|人生|生活)[^。！？\n]{0,30}(?:要么|不是)[^。！？\n]{0,30}(?:成功|完美|优秀|好人)[^。！？\n]{0,16}(?:要么|就是)[^。！？\n]{0,20}(?:失败|废物|没用|坏人|一无是处)/,
+            /(?:我|自己|人生|生活)[^。！？\n]{0,30}(?:要么|不是)[^。！？\n]{0,30}(?:失败|废物|没用|坏人)[^。！？\n]{0,16}(?:要么|就是)[^。！？\n]{0,20}(?:成功|完美|优秀|好人)/,
+            /(?:我|自己)[^。！？\n]{0,20}(?:完全|根本|一点)[^。！？\n]{0,12}(?:没有任何优点|没有价值|不值得|一无是处)/
         ],
         intervention: 'nuance_exploration',
         description: '黑白思维：极端化地看待事物，非黑即白'
@@ -98,8 +98,12 @@ export function detectCognitiveDistortions(query: string): string[] {
     const lowerQuery = query.toLowerCase();
 
     for (const [distortionType, config] of Object.entries(COGNITIVE_DISTORTION_PATTERNS)) {
+        // Quoted examples and code are not the speaker's personal appraisal.
+        const text = distortionType === 'black_white_thinking'
+            ? query.replace(/```[\s\S]*?```|`[^`]*`|“[^”]*”|「[^」]*」|"[^"\n]*"/g, '')
+            : lowerQuery;
         for (const pattern of config.patterns) {
-            if (pattern.test(lowerQuery) || pattern.test(query)) {
+            if (pattern.test(text)) {
                 detected.push(distortionType);
                 break;
             }

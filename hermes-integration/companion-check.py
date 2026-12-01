@@ -596,3 +596,98 @@ with tempfile.TemporaryDirectory(prefix='memory-revisions-', dir=scratch) as tem
     assert m.life.store.read()['dialogue'][-1]['assistant'] == '真实最终回复'
     host.close()
 print('PASS: reversible memory revisions, full-request consent, pause/resume, bounded explainable decay, life owner isolation and final-response archive')
+
+with tempfile.TemporaryDirectory(prefix='companion-contract-', dir=scratch) as temp:
+    m = load(Path(temp)); host = Host(); m.register(host); tool = host.tools['xiaonuan_companion']
+    try:
+        a, _ = begin('请记住，我喜欢蓝色')
+        rejected = call('remember', key='颜色', evidence=a['user_message'], query='PRIVATE_ERROR_MARK')
+        assert rejected.get('error') == 'UNEXPECTED_FIELDS', rejected
+        assert rejected['allowed_fields'] == ['evidence', 'key', 'kind']
+        assert 'PRIVATE_ERROR_MARK' not in json.dumps(rejected), 'Request values must not leak into errors'
+        saved = call('remember', key='颜色', evidence=a['user_message'], kind='preference')
+        assert saved['ok'] and saved.get('memory_saved') is True and saved.get('scheduled') is False, saved
+        assert saved.get('period_summary_saved') is False, 'Saving one fact must not imply persisted summaries'
+        assert call('status')['followups'] == {}, 'remember must not schedule a reminder'
+        end(a)
+        a, ctx = begin('我是谁？')
+        assert ctx['companion']['followup_status_counts']['pending'] == 0
+        assert ctx['companion']['memory_capabilities']['persistent_period_summaries'] is False
+        assert '不要把新存原话称为迁入资料' in call('list')['source_note']
+        assert call('remember', key='缺证据')['error'] == 'MISSING_FIELDS'
+        assert call('preference', evidence='我是谁？', need='invalid')['error'] == 'INVALID_FIELD'
+        assert json.loads(tool({'action': []}, session_id='a'))['error'] == 'UNKNOWN_ACTION'
+        assert json.loads(tool({'action': 'list', 'owner': 'PRIVATE_ERROR_MARK'}, session_id='a'))['error'] == 'INVALID_ARGUMENTS'
+        assert call('search', query='bad' + chr(0))['error'] == 'INVALID_FIELD'
+        end(a)
+        a, _ = begin('请记住，我喜欢蓝色')
+        denied = call('remember', key='裁剪', evidence='我喜欢蓝色')
+        assert denied['error'] == 'AUTHORIZATION_REQUIRED' and '明确授权词' in denied['action']
+        end(a)
+        a, _ = begin('忘了我，但别删除历史')
+        denied = call('forget_all', evidence='忘了我')
+        assert denied['error'] == 'STANDALONE_COMMAND_REQUIRED' and '删除全部记忆' in denied['action']
+        assert call('list')['memories']['颜色']['text'] == '请记住，我喜欢蓝色'
+        end(a)
+        a, _ = begin('删除全部记忆')
+        assert call('forget_all', evidence=a['user_message'])['ok']; end(a)
+        a, _ = begin('请记住，我喜欢绿色')
+        paused = call('remember', key='颜色', evidence=a['user_message'])
+        assert paused['error'] == 'MEMORY_PAUSED' and '恢复记录' in paused['action'], paused
+        end(a)
+        for text in ('恢复记录？', '不要恢复记录', '她说“恢复记录”', '恢复记录并保存其他内容'):
+            a, _ = begin(text)
+            denied = call('resume_memory', evidence='恢复记录')
+            assert denied['error'] == 'STANDALONE_COMMAND_REQUIRED'
+            assert call('list')['memory_paused']; end(a)
+        a, _ = begin('恢复记录')
+        assert call('resume_memory', evidence=a['user_message'])['ok']
+        assert call('list')['memories'] == {}, 'Resuming must not resurrect forgotten facts'; end(a)
+        a, _ = begin('请记住，我喜欢绿色')
+        assert call('remember', key='颜色', evidence=a['user_message'])['memory_saved']; end(a)
+        a, _ = begin('更正一下，颜色改成紫色')
+        assert call('correct', key='颜色', evidence=a['user_message'])['memory_saved']
+        assert '绿色' in call('history', key='颜色')['versions'][0]['text']; end(a)
+        a, _ = begin('撤销颜色更正')
+        assert call('undo', key='颜色', evidence=a['user_message'])['ok']
+        assert '绿色' in call('list')['memories']['颜色']['text']; end(a)
+        a, _ = begin('以后我难过时先听我说')
+        bad = call('preference', key='多余', kind='preference', need='listen', evidence=a['user_message'])
+        assert bad['error'] == 'UNEXPECTED_FIELDS' and bad['allowed_fields'] == ['evidence', 'need']
+        assert call('preference', need='listen', evidence=a['user_message'])['ok']; end(a)
+        a, ctx = begin('我有点难过')
+        assert ctx['companion']['need_hint'] == 'listen'; end(a)
+        a, _ = begin('明天上午提醒我聊聊结果')
+        due = (datetime.now(ZoneInfo('Asia/Shanghai')) + timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
+        assert call('schedule', key='时间无效', evidence=a['user_message'], due_at='PRIVATE_ERROR_MARK')['error'] == 'INVALID_DUE_TIME'
+        assert call('schedule', key='时区无效', evidence=a['user_message'], due_at=due.isoformat(), timezone='PRIVATE_ERROR_MARK')['error'] == 'INVALID_QUIET_HOURS'
+        scheduled = call('schedule', key='明天跟进', evidence=a['user_message'], due_at=due.isoformat())
+        assert scheduled['ok'] and scheduled['scheduled'] and scheduled['followup_status'] == 'pending'
+        assert scheduled['delivered'] is False and scheduled['due_at'] == due.isoformat()
+        assert scheduled['quiet_start'] == 22 and scheduled['quiet_end'] == 8
+        assert '不保证准点送达' in scheduled['note']
+        assert call('status')['followups']['明天跟进']['status'] == 'pending'; end(a)
+        a, ctx = begin('现在有提醒吗？')
+        assert ctx['companion']['followup_status_counts']['pending'] == 1
+        assert ctx['companion']['followup_status_counts']['queued'] == 0
+        assert ctx['companion']['followup_status_counts']['uncertain'] == 0; end(a)
+        a, _ = begin('取消不存在的跟进')
+        assert call('cancel', key='不存在', evidence=a['user_message'])['error'] == 'FOLLOWUP_NOT_FOUND'; end(a)
+        a, _ = begin('请记住，山楂是一种水果')
+        with patch.object(m, '_write', side_effect=OSError('PRIVATE_ERROR_MARK')):
+            failed = call('remember', key='失败', evidence=a['user_message'])
+        assert failed['error'] == 'STATE_UNAVAILABLE' and 'PRIVATE_ERROR_MARK' not in json.dumps(failed)
+        assert '失败' not in call('list')['memories']; end(a)
+        # The published JSON Schema rejects the same extra fields and missing
+        # requirements as the runtime. Field sets come from one action registry.
+        schema = m._companion.SCHEMA['parameters']
+        branches = {row['properties']['action']['enum'][0]: row for row in schema['oneOf']}
+        assert set(branches) == set(schema['properties']['action']['enum'])
+        for action, (required, optional) in m._companion.ACTIONS.items():
+            branch = branches[action]
+            assert branch['additionalProperties'] is False
+            assert set(branch['properties']) == {'action', *required, *optional}
+            assert set(branch['required']) == {'action', *required}
+    finally:
+        host.close()
+print('PASS: action-specific tool contracts, private error codes, literal consent, fact/reminder receipts and summary/source boundaries')

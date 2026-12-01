@@ -1,6 +1,8 @@
 # Hermes Soul 运行机制
 
-本目录复用项目的 TypeScript 情绪算法，通过 Hermes 原生生命周期接入。私有安装、新宿主下载及新用户人格引导见 [安装手册](../docs/installation.md)；预构建包见 [服务器安装](../docs/server-installation.md)。Python 实现采用标准库；系统需提供 IANA 时区数据。Hermes Soul 当前版本为 `1.5.3`，Hermes 是日常对话、私人记忆和自主活动的主运行时；DSH 是可选编程和日常入口。
+本目录复用项目的 TypeScript 情绪算法，通过 Hermes 原生生命周期接入。私有安装、新宿主下载及新用户人格引导见 [安装手册](../docs/installation.md)；预构建包见 [服务器安装](../docs/server-installation.md)。Python 实现采用标准库；系统需提供 IANA 时区数据。Hermes Soul 当前版本为 `1.5.5`，Hermes 是日常对话、私人记忆和自主活动的主运行时；DSH 是可选编程和日常入口。
+
+陪伴工具按 action 公布参数分支，错误回执只含稳定错误码和固定引导；授权原话不能省略“请记住”等授权词。remember／correct 成功只表示保存授权事实，明确不创建提醒或持久周期总结。schedule 成功表示单次跟进已保存为 pending，仍受免打扰、每日限频和有效期约束；queued 不等于送达。需要清空或恢复记录时，由用户独立发送“删除全部记忆”／“恢复记录”；不从否定、引用或组合句截取授权。当前没有周／月／年私人经历语义总结链，每日反思仍是情绪数值统计。
 
 安装 CLI 默认同时准备 [扩展清单](../docs/hermes-addons.md) 的基础与账号能力；`--addons none` 只更新 Soul。此变更属于安装流程，既有运行钩子与私人记忆格式不变。
 

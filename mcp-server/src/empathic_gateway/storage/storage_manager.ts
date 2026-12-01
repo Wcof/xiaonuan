@@ -1,11 +1,21 @@
 import { MemoryCandidate, InterventionLog, EmotionTrajectory, PADVector } from '../types.js';
 import fs from 'fs/promises';
 import path from 'path';
+import { createHash } from 'node:crypto';
 import { projectRoot } from '../../utils.js';
 
 export interface StorageConfig {
     dbPath?: string;
     storageType?: 'memory' | 'jsonl';
+}
+
+function diagnosticIdentity(userId: string): string {
+    return 'sha256:' + createHash('sha256').update('xiaonuan-diagnostic-v1\0' + userId).digest('hex');
+}
+
+async function readLog(file: string): Promise<string> {
+    try { return await fs.readFile(file, 'utf8'); }
+    catch (error: any) { if (error.code === 'ENOENT') return ''; throw error; }
 }
 
 export class StorageManager {
@@ -49,7 +59,7 @@ export class StorageManager {
     private async loadFromDisk(): Promise<void> {
         try {
             const memoriesPath = this.getFilePath('memories');
-            const memoriesData = await fs.readFile(memoriesPath, 'utf-8');
+            const memoriesData = await readLog(memoriesPath);
             const memoriesLines = memoriesData.split('\n').filter(line => line.trim());
             
             for (const line of memoriesLines) {
@@ -69,7 +79,7 @@ export class StorageManager {
             }
 
             const interventionsPath = this.getFilePath('interventions');
-            const interventionsData = await fs.readFile(interventionsPath, 'utf-8');
+            const interventionsData = await readLog(interventionsPath);
             const interventionsLines = interventionsData.split('\n').filter(line => line.trim());
             
             for (const line of interventionsLines) {
@@ -84,7 +94,7 @@ export class StorageManager {
             }
 
             const trajectoriesPath = this.getFilePath('trajectories');
-            const trajectoriesData = await fs.readFile(trajectoriesPath, 'utf-8');
+            const trajectoriesData = await readLog(trajectoriesPath);
             const trajectoriesLines = trajectoriesData.split('\n').filter(line => line.trim());
             
             for (const line of trajectoriesLines) {
@@ -103,7 +113,7 @@ export class StorageManager {
                 }
             }
         } catch (error) {
-            // Files may not exist yet, that's ok
+            throw error;
         }
     }
 
@@ -201,6 +211,7 @@ export class StorageManager {
         
         const savedLog = {
             ...log,
+            user_id: diagnosticIdentity(log.user_id || 'default'),
             id,
             created_at: Date.now()
         };
@@ -218,13 +229,16 @@ export class StorageManager {
         limit: number = 50
     ): Promise<InterventionLog[]> {
         await this.initialize();
+        const identity = diagnosticIdentity(userId);
         return this.interventionLogs
-            .filter(log => log.user_id === userId)
-            .slice(-limit);
+            .filter(log => log.user_id === userId || log.user_id === identity)
+            .slice(-limit)
+            .map(log => ({ ...log, user_id: identity }));
     }
 
     async saveEmotionTrajectory(trajectory: Omit<EmotionTrajectory, 'id'>, userId: string = 'default'): Promise<number> {
         await this.initialize();
+        userId = diagnosticIdentity(userId);
         
         const currentMax = this.trajectoryIdCounter.get(userId) || 0;
         const id = currentMax + 1;
@@ -254,11 +268,15 @@ export class StorageManager {
         days: number = 7
     ): Promise<EmotionTrajectory[]> {
         await this.initialize();
-        const trajectories = this.emotionTrajectories.get(userId) || [];
+        const identity = diagnosticIdentity(userId);
+        const trajectories = [...(this.emotionTrajectories.get(userId) || []),
+            ...(this.emotionTrajectories.get(identity) || [])];
         const now = Date.now();
         const cutoff = now - (days * 24 * 60 * 60 * 1000);
 
-        return trajectories.filter(t => t.timestamp >= cutoff);
+        return trajectories.filter(t => t.timestamp >= cutoff)
+            .sort((a, b) => a.timestamp - b.timestamp)
+            .map(t => ({ ...t, user_id: identity }));
     }
 
     async getRecentPADState(userId: string = 'default'): Promise<PADVector | null> {
@@ -273,7 +291,9 @@ export class StorageManager {
         await this.initialize();
         this.memories.delete(userId);
         this.emotionTrajectories.delete(userId);
-        this.interventionLogs = this.interventionLogs.filter(log => log.user_id !== userId);
+        const identity = diagnosticIdentity(userId);
+        this.emotionTrajectories.delete(identity);
+        this.interventionLogs = this.interventionLogs.filter(log => log.user_id !== userId && log.user_id !== identity);
     }
 }
 

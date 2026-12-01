@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-from portable import default_home
+from portable import acquire_lock, default_home
 
 
 def write_file(path, text):
@@ -55,68 +55,70 @@ def install(home, units, node, service_mode='auto'):
     units = units.expanduser().resolve()
     if any(ord(c) < 32 for value in (str(home), str(units), str(node), sys.executable) for c in value):
         raise ValueError('Control characters are not allowed in installation paths')
-    stamp = datetime.now().strftime('%Y%m%d-%H%M%S-%f')
-    runtime = home / 'runtime/xiaonuan-soul' / stamp
-    plugin = home / 'plugins/xiaonuan-soul'
-    targets = [plugin] + ([units / 'xiaonuan-soul-decay.service',
-               units / 'xiaonuan-soul-decay.timer', units / 'xiaonuan-soul-reflection.service',
-               units / 'xiaonuan-soul-reflection.timer'] if service_mode == 'systemd' else [])
-    existing = [p for p in targets if p.exists()]
-    if existing:
-        backup = home / 'backups' / f'soul-{stamp}'
-        backup.mkdir(parents=True, mode=0o700)
-        for i, target in enumerate(existing):
-            dest = backup / f'{i}-{target.name}'
-            if target.is_dir():
-                shutil.copytree(target, dest)
-            else:
-                shutil.copy2(target, dest)
-        print('Backup:', backup)
-    integration = runtime / 'hermes-integration'
-    integration.mkdir(parents=True, exist_ok=True, mode=0o700)
-    for name in ['__init__.py', 'companion.py', 'memory.py', 'life.py', 'outbox.py', 'life-admin.py',
-                 'host-check.py', 'analyze.mjs', 'maintenance.py', 'identity_binding.py', 'identity-admin.py',
-                 'portable.py', 'coding.py']:
-        shutil.copy2(source / 'hermes-integration' / name, integration / name)
-    shutil.copytree(dist, runtime / 'mcp-server/dist', dirs_exist_ok=True)
-    (runtime / 'mcp-server/package.json').write_text('{"type":"module"}\n')
-    (runtime / 'config').mkdir(mode=0o700)
-    write_file(runtime / 'config/persona.json', json.dumps(persona, ensure_ascii=False))
-    shutil.copy2(source / 'config/life.example.json', runtime / 'config/life.example.json')
-    shutil.copy2(source / 'config/coding.example.json', runtime / 'config/coding.example.json')
-    plugin.mkdir(parents=True, exist_ok=True, mode=0o700)
-    loader = (
-        'import importlib.util\nfrom pathlib import Path\n'
-        f'_spec = importlib.util.spec_from_file_location("xiaonuan_soul_runtime", {str(integration / "__init__.py")!r})\n'
-        '_runtime = importlib.util.module_from_spec(_spec)\n_spec.loader.exec_module(_runtime)\n'
-        f'_runtime.ROOT = Path({str(runtime)!r})\n_runtime.STATE = Path({str(home / "state/xiaonuan-soul")!r})\n'
-        f'_runtime.NODE = {str(node)!r}\n'
-        'register = _runtime.register\ndecay_all = _runtime.decay_all\ndaily_reflect_all = _runtime.daily_reflect_all\n'
-    )
-    write_file(plugin / '__init__.py', loader)
-    write_file(plugin / 'plugin.yaml', (source / 'hermes-integration/plugin.yaml').read_text(encoding='utf-8'))
-    write_file(runtime / 'maintenance.json', json.dumps({
-        'environment': {'HERMES_HOME': str(home)},
-        'hourly': [sys.executable, str(integration / 'maintenance.py')],
-        'daily': [sys.executable, str(integration / 'maintenance.py'), 'daily'],
-        'daily_timezone': 'Asia/Shanghai', 'daily_time': '02:00',
-    }, ensure_ascii=False, indent=2))
-    if service_mode == 'portable':
+    home.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with acquire_lock(home / '.xiaonuan-soul-install.lock'):
+        stamp = datetime.now().strftime('%Y%m%d-%H%M%S-%f')
+        runtime = home / 'runtime/xiaonuan-soul' / stamp
+        plugin = home / 'plugins/xiaonuan-soul'
+        targets = [plugin] + ([units / 'xiaonuan-soul-decay.service',
+                   units / 'xiaonuan-soul-decay.timer', units / 'xiaonuan-soul-reflection.service',
+                   units / 'xiaonuan-soul-reflection.timer'] if service_mode == 'systemd' else [])
+        existing = [p for p in targets if p.exists()]
+        if existing:
+            backup = home / 'backups' / f'soul-{stamp}'
+            backup.mkdir(parents=True, mode=0o700)
+            for i, target in enumerate(existing):
+                dest = backup / f'{i}-{target.name}'
+                if target.is_dir():
+                    shutil.copytree(target, dest)
+                else:
+                    shutil.copy2(target, dest)
+            print('Backup:', backup)
+        integration = runtime / 'hermes-integration'
+        integration.mkdir(parents=True, exist_ok=True, mode=0o700)
+        for name in ['__init__.py', 'companion.py', 'memory.py', 'life.py', 'outbox.py', 'life-admin.py',
+                     'host-check.py', 'analyze.mjs', 'maintenance.py', 'identity_binding.py', 'identity-admin.py',
+                     'portable.py', 'coding.py']:
+            shutil.copy2(source / 'hermes-integration' / name, integration / name)
+        shutil.copytree(dist, runtime / 'mcp-server/dist', dirs_exist_ok=True)
+        (runtime / 'mcp-server/package.json').write_text('{"type":"module"}\n')
+        (runtime / 'config').mkdir(mode=0o700)
+        write_file(runtime / 'config/persona.json', json.dumps(persona, ensure_ascii=False))
+        shutil.copy2(source / 'config/life.example.json', runtime / 'config/life.example.json')
+        shutil.copy2(source / 'config/coding.example.json', runtime / 'config/coding.example.json')
+        plugin.mkdir(parents=True, exist_ok=True, mode=0o700)
+        loader = (
+            'import importlib.util\nfrom pathlib import Path\n'
+            f'_spec = importlib.util.spec_from_file_location("xiaonuan_soul_runtime", {str(integration / "__init__.py")!r})\n'
+            '_runtime = importlib.util.module_from_spec(_spec)\n_spec.loader.exec_module(_runtime)\n'
+            f'_runtime.ROOT = Path({str(runtime)!r})\n_runtime.STATE = Path({str(home / "state/xiaonuan-soul")!r})\n'
+            f'_runtime.NODE = {str(node)!r}\n'
+            'register = _runtime.register\ndecay_all = _runtime.decay_all\ndaily_reflect_all = _runtime.daily_reflect_all\n'
+        )
+        write_file(plugin / '__init__.py', loader)
+        write_file(plugin / 'plugin.yaml', (source / 'hermes-integration/plugin.yaml').read_text(encoding='utf-8'))
+        write_file(runtime / 'maintenance.json', json.dumps({
+            'environment': {'HERMES_HOME': str(home)},
+            'hourly': [sys.executable, str(integration / 'maintenance.py')],
+            'daily': [sys.executable, str(integration / 'maintenance.py'), 'daily'],
+            'daily_timezone': 'Asia/Shanghai', 'daily_time': '02:00',
+        }, ensure_ascii=False, indent=2))
+        if service_mode == 'portable':
+            print('Installed:', plugin)
+            print('Maintenance commands (no scheduler created):', runtime / 'maintenance.json')
+            return
+        units.mkdir(parents=True, exist_ok=True)
+        for kind, argument, calendar in [('decay', '', 'hourly'),
+                                         ('reflection', ' daily', '*-*-* 02:00:00 Asia/Shanghai')]:
+            name = f'xiaonuan-soul-{kind}'
+            write_file(units / f'{name}.service',
+                '[Unit]\nDescription=XiaoNuan Soul maintenance\n\n[Service]\nType=oneshot\nUMask=0077\n'
+                f'Environment={systemd_quote("HERMES_HOME=" + str(home))}\n'
+                f'ExecStart={systemd_quote(sys.executable)} {systemd_quote(integration / "maintenance.py")}{argument}\n')
+            write_file(units / f'{name}.timer',
+                f'[Unit]\nDescription=XiaoNuan Soul {kind}\n\n[Timer]\nOnCalendar={calendar}\n'
+                f'Persistent=true\nUnit={name}.service\n\n[Install]\nWantedBy=timers.target\n')
         print('Installed:', plugin)
-        print('Maintenance commands (no scheduler created):', runtime / 'maintenance.json')
-        return
-    units.mkdir(parents=True, exist_ok=True)
-    for kind, argument, calendar in [('decay', '', 'hourly'),
-                                     ('reflection', ' daily', '*-*-* 02:00:00 Asia/Shanghai')]:
-        name = f'xiaonuan-soul-{kind}'
-        write_file(units / f'{name}.service',
-            '[Unit]\nDescription=XiaoNuan Soul maintenance\n\n[Service]\nType=oneshot\nUMask=0077\n'
-            f'Environment={systemd_quote("HERMES_HOME=" + str(home))}\n'
-            f'ExecStart={systemd_quote(sys.executable)} {systemd_quote(integration / "maintenance.py")}{argument}\n')
-        write_file(units / f'{name}.timer',
-            f'[Unit]\nDescription=XiaoNuan Soul {kind}\n\n[Timer]\nOnCalendar={calendar}\n'
-            f'Persistent=true\nUnit={name}.service\n\n[Install]\nWantedBy=timers.target\n')
-    print('Installed:', plugin)
 
 
 def main(argv=None):

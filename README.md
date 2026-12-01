@@ -13,9 +13,9 @@ Hermes 是主运行时，负责日常对话、私人记忆、能力执行和自�
 
 DeepSeek Harness Desktop 提供“小暖 · Hermes 日常”和“小暖 · DSH 编程”两个预设：前者将当前文本交给 Hermes，后者使用 DSH 模型和编程工具。用户明确选择执行入口，不按关键词切换预设；DSH 不创建第二套私人记忆或自主循环。Hermes 安装无需同时安装 DSH。
 
-服务器预构建安装包为 `dist/xiaonuan-server-1.5.3.zip`，附 SHA-256 文件；安装方法见 [服务器安装包说明](docs/server-installation.md)。包内保留 AI 人格，使用者资料采用中性模板，不带本机私人资料、运行数据或凭据。解压后可运行 `python3 verify.py` 做离线检查，再由使用者安装到服务器。
+服务器预构建安装包为 `dist/xiaonuan-server-1.5.5.zip`，附 SHA-256 文件；安装方法见 [服务器安装包说明](docs/server-installation.md)。包内保留 AI 人格，使用者资料采用中性模板，不带本机私人资料、运行数据或凭据。解压后可运行 `python3 verify.py` 做离线检查，再由使用者安装到服务器。
 
-构建后运行 `python3 install.py --hermes`，或根目录交互安装选择 `3`，会安装小暖并自动准备清单中的 23 个 skills、文档／浏览器依赖及多账号邮箱工具；`1.5.3` ZIP 已包含相同扩展入口。人格初始化完成后再在目标服务器执行该接入命令。清单、AI 初始化指令和分阶段命令见 [Hermes 扩展清单与初始化](docs/hermes-addons.md)；邮箱账号仍需分别授权。
+构建后运行 `python3 install.py --hermes`，或根目录交互安装选择 `3`，会安装小暖并自动准备清单中的 23 个 skills、文档／浏览器依赖及多账号邮箱工具；`1.5.5` ZIP 已包含相同扩展入口。人格初始化完成后再在目标服务器执行该接入命令。清单、AI 初始化指令和分阶段命令见 [Hermes 扩展清单与初始化](docs/hermes-addons.md)；邮箱账号仍需分别授权。
 
 ## 当前入口
 
@@ -43,7 +43,7 @@ npm ci
 npm test
 ```
 
-`npm test` 包括 TypeScript 构建、情绪案例、MCP 路径与隐私、生命周期、每日反思、跨会话陪伴场景、安装与维护入口检查，以及扩展安装器的重复执行、归档与失败保护检查。测试数据统一隔离在 `.tmp/soul-regression/`。
+`npm test` 包括 TypeScript 构建、情绪案例、MCP 路径与隐私、7／4／12 时间层与 Topic 读写闭环、生命周期、每日反思、跨会话陪伴场景、安装与维护入口检查，以及扩展安装器的重复执行、归档与失败保护检查。测试数据统一隔离在 `.tmp/soul-regression/`。
 
 ## DeepSeek Harness 插件
 
@@ -64,7 +64,7 @@ systemctl --user start xiaonuan-soul-decay.service xiaonuan-soul-reflection.serv
 systemctl --user restart hermes-gateway.service
 ```
 
-安装器默认使用 `HERMES_HOME`，未设置时 Unix 使用 `~/.hermes`，Windows 使用 `%LOCALAPPDATA%/hermes`。可通过 `--home` 和 `--units` 指定安装目录和 systemd 用户单元目录。默认 `--addons all` 会先核验固定宿主版本，再准备完整扩展；仅更新 Soul 可显式使用 `--addons none`。`--service-mode auto` 在 Linux 生成 systemd 单元，其他平台使用 portable。它记录实际 Node 与 Python 路径，每次创建独立运行副本，更新前备份已有插件和同名单元；不修改模型、认证、`config.yaml`、`SOUL.md` 或用户状态。安装命令本身不会启用插件、启动定时器或重启服务，后面的命令才执行这些动作。portable 的维护命令保存在 runtime 的 `maintenance.json`。
+安装器默认使用 `HERMES_HOME`，未设置时 Unix 使用 `~/.hermes`，Windows 使用 `%LOCALAPPDATA%/hermes`。可通过 `--home` 和 `--units` 指定安装目录和 systemd 用户单元目录。默认 `--addons all` 会先核验固定宿主版本，再准备完整扩展；仅更新 Soul 可显式使用 `--addons none`。`--service-mode auto` 在 Linux 生成 systemd 单元，其他平台使用 portable。它记录实际 Node 与 Python 路径，每次创建独立运行副本，更新前备份已有插件和同名单元；Soul 的备份、复制和入口发布由同一 home 的文件锁串行化，等待最多 30 秒；不修改模型、认证、`config.yaml`、`SOUL.md` 或用户状态。安装命令本身不会启用插件、启动定时器或重启服务，后面的命令才执行这些动作。portable 的维护命令保存在 runtime 的 `maintenance.json`。
 
 已有 NAS 上的临时部署不会随本仓库改动自动更新。重复安装后需重新加载单元，并通过宿主支持的插件热重载或重启 Hermes 加载新代码；已有对话再用 `/new` 刷新人格提示。systemd 用户会话退出后的运行时长由主机的用户服务配置决定。
 
@@ -88,6 +88,8 @@ Hermes 模型可通过 `xiaonuan_companion` 工具保存用户明确要求记住
 
 例如：“请记住，我下周一有面试”“更正一下，面试改成周二”“忘掉面试这件事”“以后我难过时先听我说”。记忆写入以工具返回成功为准，不能只凭模型口头承诺判断。
 
+工具按 action 声明必填与可用字段，`evidence` 必须逐字保留本轮授权词。保存事实的回执明确 `scheduled=false`、`period_summary_saved=false`；只有 `schedule` 成功持久化才返回 `pending` 跟进回执，也不保证准点或实际送达。清空与恢复记录分别使用独立整句“删除全部记忆”和“恢复记录”；工具会给出准确命令和脱敏错误码。Hermes 当前仍未生成持久周／月／年语义总结。
+
 主动跟进是用户授权的单次联系，默认北京时间 22:00 至 08:00 免打扰，每人每天最多一次。自主生活循环另外使用 Hermes 的 `ctx.llm.complete` 和只读工具，在 `config/life.example.json` 的管理员范围内运行；默认关闭，必须填写 provider／model 价格、工具费用、来源范围和有效期，并按 [运行机制](hermes-integration/README.md) 配置宿主对这两个模型参数的覆盖许可。宿主明确的调用前权限拒绝不会产生未知费用；超时和用量不明仍暂停后台活动，普通对话继续。对外分享必须配置固定目标，兼容官方新旧发送模块；结果不明不重发。详细状态、恢复和隐私边界见运行机制。
 
 ## MCP 与人格包
@@ -100,13 +102,15 @@ Hermes 人格提示明确区分助手身份、执行宿主和底层模型：日�
 
 MCP 客户端使用 `node` 启动本项目的 `mcp-server/dist/index.js` 绝对路径；不要把它当作网络监听服务。规则、数据和日志路径相对于项目根目录解析，不依赖客户端工作目录。
 
+MCP Markdown 的时间层按最近 7 个日文件、4 个周文件和 12 个月文件滚动聚合，保留来源和写入时间，并更新同一目标文件中的 Timeline。这是可追溯的事件材料聚合，不是模型语义总结或完整自然周期复盘。`xiaonuan` 返回的 `memory_persistence` 分别报告候选 JSONL、日／周／月／年和 Topic 的保存、跳过或失败；`memory_saved` 仅在日记忆保存且所有适用层均无失败时为 true。Topic 支持 staging／active／archived 和旧根目录读取，`get_memory(type=topic,state=...)` 可指定状态；已丢失的旧事件不能凭空恢复，旧中文下划线主题保留可读，不自动猜测合并。
+
 ```bash
 pip3 install -r requirements.txt
 python3 install.py --persona
 python3 install.py --mcp --no-run
 ```
 
-MCP 的诊断日志不记录原始输入、下游回复或最终回复；网关默认将 JSONL 记忆摘要和轨迹中的原文移除。MCP Markdown 记忆和 Hermes companion 状态包含私有原话，必须作为私有数据管理。Hermes 数值轨迹不写对话原文；陪伴记忆保存在本机，检索结果和最近对话片段会进入所配置模型的上下文，不能称为完全不出本机。跟进还保存宿主会话路由，不能公开分享状态文件。
+MCP 的诊断日志不记录原始输入、下游回复或最终回复；新增轨迹与干预日志的用户标识使用稳定 SHA-256 假名，查询兼容旧标识，旧文件不自动改写，不能把历史记录或可关联假名称为完全匿名；网关默认将 JSONL 记忆摘要和轨迹中的原文移除。MCP Markdown 记忆和 Hermes companion 状态包含私有原话，必须作为私有数据管理。Hermes 数值轨迹不写对话原文；陪伴记忆保存在本机，检索结果和最近对话片段会进入所配置模型的上下文，不能称为完全不出本机。跟进还保存宿主会话路由，不能公开分享状态文件。
 
 ## 文档与数据
 
@@ -115,6 +119,11 @@ MCP 的诊断日志不记录原始输入、下游回复或最终回复；网关�
 - `hermes-integration/README.md`：Soul 参数、状态路径、定时器与停用方法。
 - [安装与首次初始化](docs/installation.md)：私有安装、宿主缺失时的官方安装、新用户人格引导与数据隔离。
 - [Hermes 扩展清单与初始化](docs/hermes-addons.md)：23 项默认 skills、一次安装指令、浏览器／文档、多供应商邮箱、账号授权、重复安装与调研依据。
+- [整体回归测试](docs/xiaonuan-regression-test.md)：181 项结果验收、合成输入、产物位置、隔离探针及需求符合性判定。
+- [2026-12-01 隔离回归报告](docs/xiaonuan-regression-report-2026-12-01.md) 与 [181 项执行台账](docs/xiaonuan-regression-results-2026-12-01.md)：工具返回、记忆文件链、产物内容、边界矩阵及真实宿主待验范围。
+- [2026-11-30 服务器回归报告](docs/xiaonuan-regression-report-2026-11-30.md) 与 [181 项执行台账](docs/xiaonuan-regression-results-2026-11-30.md)：已验证范围、记忆缺陷、模型调用问题及待补前置条件。
+- [1.5.5 回归修复与交付](docs/xiaonuan-fixes-2026-12-01.md)：6 个明确缺陷的修复、输出验证及服务器更新记录。
+- [1.5.4 修复与服务器更新](docs/xiaonuan-fixes-2026-11-30.md)：MCP 记忆闭环、Hermes 工具契约、部署结果及仍未实现的语义总结。
 - `dsh-plugin/README.md`：DSH 版本要求、打包、安装、Hermes 连接与身份绑定及隐私边界。
 - [Desktop 渠道改造](docs/desktop-bridge-plan.md)：Hermes 主运行时、DSH 编程分工和验收边界。
 - [专业编程 CLI](docs/coding-cli.md)：同机工具选择、配置、原生执行与审批边界。

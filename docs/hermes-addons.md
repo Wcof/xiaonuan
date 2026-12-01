@@ -60,7 +60,7 @@ python3 install.py --hermes
 
 - 只在准备运行 Hermes 的目标机器执行，以 Hermes 的同一用户身份运行。
 - 已有可用的 Hermes home、源码 checkout、CLI，以及 Python 3.9+ 和 Git。
-- 下述命令从本项目源码根目录或 `xiaonuan-server-1.5.3` 解压根目录执行。`1.5.3` ZIP 包含完整扩展清单、安装器及邮箱 skill；旧 `1.5.2` ZIP 不含这些文件。
+- 下述命令从本项目源码根目录或 `xiaonuan-server-1.5.5` 解压根目录执行。`1.5.5` ZIP 包含完整扩展清单、安装器及邮箱 skill；旧 `1.5.2` ZIP 不含这些文件。
 - 默认 Unix home 为 `$HOME/.hermes`；如果 Hermes 的实际源码或 CLI 不在示例位置，替换 `--source`、`--hermes`。安装器显式使用 `--home`，不会按当前目录猜测数据位置。
 - 两部分都可以单独执行，`--part all` 一次执行两部分（也是 `addons.py` 的默认值）；去掉 `--apply` 只检查前提并打印计划，不写入宿主。该预览开关只适用于 `addons.py`。
 
