@@ -37,7 +37,7 @@ Hermes 宿主保持 `0.23.0` 和原有推理字段修复，通过 `--addons none
 
 备份位于服务器原 Hermes home 的 `backups/soul-20261201-222114-397164`；新 runtime 为 `runtime/xiaonuan-soul/20261201-222114-397164`。私有发布目录保留 `installation-report.json` 和 `ROLLBACK.md`。恢复时仅恢复旧插件入口与对应单元并执行官方热重载，保留所有用户状态及新旧运行副本。
 
-GitHub 源码同步在最终交付前核验。公开提交仅包含源码、测试和文档，不含服务器认证、私有回执、运行记忆、`.codegraph/` 或 `.workbuddy/`。
+源码提交 `c588bf3f94b9c4711f97b729cd3dbd4d3092ba17` 已推送至 GitHub `Wcof/xiaonuan` 的 `main`。公开提交仅包含源码、测试和文档，不含服务器认证、私有回执、运行记忆、`.codegraph/` 或 `.workbuddy/`。服务器独立源码重建的 7 个本轮编译模块与发布包字节一致；热重载后的健康 ticks 从 6216 增至 6217，状态为 `ok`。
 
 ## 尚未完成的个人助理能力
 
