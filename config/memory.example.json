@@ -12,5 +12,6 @@
   "max_tokens": 6000,
   "max_input_chars": 24000,
   "max_jobs": 4,
-  "interval_seconds": 300
+  "interval_seconds": 300,
+  "min_call_interval_seconds": 65
 }

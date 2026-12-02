@@ -94,7 +94,8 @@ with tempfile.TemporaryDirectory(prefix='archive-', dir=SCRATCH) as temp:
     runtime.companion.perform(dict(action='remember', key='表达方式', kind='preference',
         evidence='请记住，我偏好先给结论再给步骤。'), session['session_id'])
     config = dict(runtime._archive_runner.DEFAULTS, enabled=True, provider='fixture', model='fixture-model',
-                  input_cny_per_million=1, output_cny_per_million=2, daily_budget_cny=1, expires_at=4000000000)
+                  input_cny_per_million=1, output_cny_per_million=2, daily_budget_cny=1,
+                  min_call_interval_seconds=0, expires_at=4000000000)
     (runtime.STATE / 'memory.json').write_text(json.dumps(config))
     class SearchHost:
         def __init__(self): self.llm = self; self.calls = 0; self.mode = 'valid'

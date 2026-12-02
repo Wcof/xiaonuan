@@ -54,7 +54,8 @@ class RuntimeChecks(unittest.TestCase):
         self.r.memory_archive.clock = lambda: self.now
         self.host = Host(); self.r.memory_archive.register(self.host)
         config = dict(self.r._archive_runner.DEFAULTS, enabled=True, provider='fixture', model='fixture',
-            input_cny_per_million=1., output_cny_per_million=2., daily_budget_cny=10., max_jobs=32, expires_at=4000000000)
+            input_cny_per_million=1., output_cny_per_million=2., daily_budget_cny=10., max_jobs=32,
+            min_call_interval_seconds=0, expires_at=4000000000)
         (self.r.STATE / 'memory.json').write_text(json.dumps(config))
         self.owner = self.r._identity(self.session)
 
@@ -98,6 +99,19 @@ class RuntimeChecks(unittest.TestCase):
         self.seed(); batch = self.r.memory_archive.request(self.owner, 'year', '2026')
         self.assertTrue(any(item.get('level') == 'year' and item['status'] == 'generated' for item in batch['jobs']))
         self.assertEqual(self.r._companion.archive.summary(self.read(), 'year', '2026', 'Asia/Shanghai')['status'], 'ready')
+
+    def test_year_refreshes_lower_digests_after_an_open_day_closes(self):
+        self.turn('请记住，我喜欢合成蓝色。', 'remember', key='颜色')
+        runner = self.r.memory_archive
+        runner.request(self.owner, 'year', '2027')
+        self.now += 86400
+        batch = runner.request(self.owner, 'year', '2027')
+        periods = self.read()['archive']['periods']
+        self.assertTrue(periods['day:2027-01-03']['closed'])
+        self.assertEqual(batch['jobs'][-1]['status'], 'generated')
+        for period in periods.values():
+            for child in period['children']:
+                self.assertEqual(child['digest'], periods[child['level'] + ':' + child['period']]['digest'])
 
     def test_upper_layer_retains_current_fact_when_child_only_describes_version_change(self):
         stamp = datetime(2026, 12, 1, 10, tzinfo=ZoneInfo('Asia/Shanghai')).timestamp()
@@ -187,6 +201,7 @@ class RuntimeChecks(unittest.TestCase):
         self.host.callback = lambda: self.turn('忘掉合成任务。', 'forget', key='合成任务')
         result = self.r.memory_archive.request(self.owner, 'day', '2026-12-31')
         self.assertEqual(result['jobs'][0]['status'], 'discarded_stale_revision')
+        self.assertEqual(self.host.calls, ['summary'])
         self.assertFalse(self.read()['archive']['records']); self.assertFalse(self.read()['archive']['periods'])
         with self.r._locked(self.owner) as path: self.assertNotIn('初稿', path.read_text())
 
@@ -195,6 +210,64 @@ class RuntimeChecks(unittest.TestCase):
         with self.r._portable.acquire_lock(self.r.STATE / 'memory-runner.lock'):
             self.assertEqual(self.r.memory_archive.request(self.owner, 'year', '2026')['status'], 'busy')
         self.assertEqual(self.host.calls, [])
+
+    def test_model_requests_are_spaced_across_review_and_runner_restart(self):
+        self.seed()
+        runner = self.r.memory_archive
+        path = self.r.STATE / 'memory.json'
+        config = json.loads(path.read_text())
+        config.pop('min_call_interval_seconds', None)  # existing installation
+        path.write_text(json.dumps(config))
+        calls = []
+        complete = self.host.complete
+        def observe(*args, **kwargs):
+            calls.append(self.now)
+            return complete(*args, **kwargs)
+        def advance(delay):
+            self.assertIsNone(runner.status()['inflight'])
+            self.now += delay
+        self.host.complete = observe
+        for period in ['2026-12-31', '2027-01-01']:
+            runner = self.r._archive_runner.ArchiveRunner(vars(self.r))
+            runner.register(self.host); runner.clock = lambda: self.now
+            with patch.object(runner._stop, 'wait', side_effect=advance):
+                runner.request(self.owner, 'day', period)
+        self.assertEqual(len(calls), 4)
+        self.assertTrue(all(b - a >= 65 for a, b in zip(calls, calls[1:])))
+
+    def test_429_with_unknown_cost_preserves_reason_without_consuming_content_retries(self):
+        self.seed()
+        class RateLimitError(Exception):
+            status_code = 429
+        def limited():
+            raise RateLimitError('private upstream diagnostic')
+        self.host.callback = limited
+        with self.assertRaises((RateLimitError, ValueError)):
+            self.r.memory_archive.run_once(self.owner)
+        before = self.r.memory_archive.status()
+        self.assertIsNotNone(before['inflight'])
+        with self.assertRaisesRegex(ValueError, '^memory_cost_unknown$'):
+            self.r.memory_archive.run_once(self.owner)
+        after = self.r.memory_archive.status()
+        self.assertEqual(after['last_error'], 'memory_upstream_rate_limit')
+        self.assertEqual(after['inflight'], before['inflight'])
+        self.assertEqual(self.host.calls, ['summary'])
+        self.assertFalse(self.read()['archive']['failures'])
+
+    def test_forgetting_while_waiting_withholds_review_and_releases_reservation(self):
+        self.seed()
+        runner = self.r.memory_archive
+        path = self.r.STATE / 'memory.json'
+        path.write_text(json.dumps(dict(json.loads(path.read_text()), min_call_interval_seconds=65)))
+        def forget(delay):
+            self.now += delay
+            self.turn('忘掉合成任务。', 'forget', key='合成任务')
+        with patch.object(runner._stop, 'wait', side_effect=forget):
+            result = runner.request(self.owner, 'day', '2026-12-31')
+        self.assertEqual(self.host.calls, ['summary'])
+        self.assertEqual(result['jobs'][0]['status'], 'discarded_stale_revision')
+        self.assertIsNone(runner.status()['inflight'])
+        self.assertFalse(self.read()['archive']['periods'])
 
     def test_unexpected_model_identity_keeps_cost_unresolved_even_with_zero_estimate(self):
         self.seed()

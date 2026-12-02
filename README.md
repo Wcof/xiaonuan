@@ -13,9 +13,9 @@ Hermes 是主运行时，负责日常对话、私人记忆、能力执行和自�
 
 DeepSeek Harness Desktop 提供“小暖 · Hermes 日常”和“小暖 · DSH 编程”两个预设：前者将当前文本交给 Hermes，后者使用 DSH 模型和编程工具。用户明确选择执行入口，不按关键词切换预设；DSH 不创建第二套私人记忆或自主循环。Hermes 安装无需同时安装 DSH。
 
-服务器预构建安装包为 `dist/xiaonuan-server-1.6.0.zip`，附 SHA-256 文件；安装方法见 [服务器安装包说明](docs/server-installation.md)。包内保留 AI 人格，使用者资料采用中性模板，不带本机私人资料、运行数据或凭据。解压后可运行 `python3 verify.py` 做离线检查，再由使用者安装到服务器。
+服务器预构建安装包为 `dist/xiaonuan-server-1.6.1.zip`，附 SHA-256 文件；安装方法见 [服务器安装包说明](docs/server-installation.md)。包内保留 AI 人格，使用者资料采用中性模板，不带本机私人资料、运行数据或凭据。解压后可运行 `python3 verify.py` 做离线检查，再由使用者安装到服务器。
 
-构建后运行 `python3 install.py --hermes`，或根目录交互安装选择 `3`，会安装小暖并自动准备清单中的 23 个 skills、文档／浏览器依赖及多账号邮箱工具；`1.6.0` ZIP 包含相同扩展入口。人格初始化完成后再在目标服务器执行该接入命令。清单、AI 初始化指令和分阶段命令见 [Hermes 扩展清单与初始化](docs/hermes-addons.md)；邮箱账号仍需分别授权。
+构建后运行 `python3 install.py --hermes`，或根目录交互安装选择 `3`，会安装小暖并自动准备清单中的 23 个 skills、文档／浏览器依赖及多账号邮箱工具；`1.6.1` ZIP 包含相同扩展入口。人格初始化完成后再在目标服务器执行该接入命令。清单、AI 初始化指令和分阶段命令见 [Hermes 扩展清单与初始化](docs/hermes-addons.md)；邮箱账号仍需分别授权。
 
 ## 当前入口
 

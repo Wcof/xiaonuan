@@ -257,6 +257,33 @@ def sources_for(a, refs):
             for ref in sorted(refs, key=lambda ref: (a['records'][ref]['at'], ref))}
 
 
+def period_current(a, level, label, zone, now):
+    item = a['periods'].get(level + ':' + label)
+    if not item or item['timezone'] != zone or item['revision'] != a['revision']:
+        return False
+    if item['closed'] != (now >= span(level, label, zone)[1]):
+        return False
+    for link in item['children']:
+        if level == 'day' or link['level'] != LEVELS[LEVELS.index(level) - 1]:
+            raise ValueError('invalid_summary_child_level')
+        if not period_current(a, link['level'], link['period'], zone, now):
+            return False
+        if a['periods'][link['level'] + ':' + link['period']]['digest'] != link['digest']:
+            return False
+    return True
+
+
+def save_period(a, key, item):
+    a['periods'][key] = item
+    # Once a child is replaced, no read may return a parent citing its old digest.
+    for level in LEVELS[LEVELS.index(item['level']) + 1:]:
+        for parent_key, parent in list(a['periods'].items()):
+            if parent['level'] == level and any(
+                    a['periods'].get(link['level'] + ':' + link['period'], {}).get('digest') != link['digest']
+                    for link in parent['children']):
+                del a['periods'][parent_key]
+
+
 def material(p, level, label, zone, now):
     a = ensure(p)
     start, end = span(level, label, zone)
@@ -269,7 +296,7 @@ def material(p, level, label, zone, now):
         labels = sorted({label_at(child_level, a['records'][ref]['at'], zone) for ref in refs})
         for child_label in labels:
             child = a['periods'].get(child_level + ':' + child_label)
-            if child is None or child['timezone'] != zone or child['revision'] != a['revision']:
+            if not period_current(a, child_level, child_label, zone, now):
                 return dict(status='pending_dependencies', dependencies=[dict(level=child_level, period=child_label)])
             # Only the exact in-period structured provenance travels upwards.
             # Cross-month ISO weeks cannot leak out-of-month narrative.
@@ -383,9 +410,7 @@ def due(p, zone, now):
     for level in LEVELS:
         labels = sorted({label_at(level, row['at'], zone) for row in a['records'].values()})
         for label in labels:
-            item = a['periods'].get(level + ':' + label)
-            _, end = span(level, label, zone)
-            if not item or item['timezone'] != zone or item['closed'] != (now >= end):
+            if not period_current(a, level, label, zone, now):
                 yield level, label
 
 
