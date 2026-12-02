@@ -1,6 +1,6 @@
 # Hermes Soul 运行机制
 
-本目录复用项目的 TypeScript 情绪算法，通过 Hermes 原生生命周期接入。私有安装、新宿主下载及新用户人格引导见 [安装手册](../docs/installation.md)；预构建包见 [服务器安装](../docs/server-installation.md)。Python 实现采用标准库；系统需提供 IANA 时区数据。Hermes Soul 当前版本为 `1.5.5`，Hermes 是日常对话、私人记忆和自主活动的主运行时；DSH 是可选编程和日常入口。
+本目录复用项目的 TypeScript 情绪算法，通过 Hermes 原生生命周期接入。私有安装、新宿主下载及新用户人格引导见 [安装手册](../docs/installation.md)；预构建包见 [服务器安装](../docs/server-installation.md)。Python 实现采用标准库；系统需提供 IANA 时区数据。Hermes Soul 当前版本为 `1.6.0`，Hermes 是日常对话、私人记忆和自主活动的主运行时；DSH 是可选编程和日常入口。
 
 陪伴工具按 action 公布参数分支，错误回执只含稳定错误码和固定引导；授权原话不能省略“请记住”等授权词。remember／correct 成功只表示保存授权事实，明确不创建提醒或持久周期总结。schedule 成功表示单次跟进已保存为 pending，仍受免打扰、每日限频和有效期约束；queued 不等于送达。需要清空或恢复记录时，由用户独立发送“删除全部记忆”／“恢复记录”；不从否定、引用或组合句截取授权。当前没有周／月／年私人经历语义总结链，每日反思仍是情绪数值统计。
 
@@ -75,6 +75,12 @@ POSIX 新状态和反思文件权限为 0600，目录为 0700；Windows 依赖�
 状态 pending 表示等待；dispatching 表示已取得发送权（进程中断后可能保持该状态，需人工核对）；queued 只表示宿主接受；uncertain 表示调用结果不明；failed、expired、cancelled 表示失败、过期或取消。已提交的联系无法撤回，取消会明确失败。注入和用户取消之间以文件锁取得发送权的先后为准。宿主自身排队后何时实际送达不受插件控制，免打扰约束的是插件提交时刻。
 
 安装后应检查工具是否出现在模型工具列表，使用明确授权的测试事项验证目标会话。插件卸载时停止并回收后台检查线程；不需要额外 systemd 跟进服务。
+
+## 授权资料与分层总结
+
+`archive.py` 与 `archive_runner.py` 在同一身份状态中维护授权来源、当前事实、basic／health 投影、四时间层及 Topic 生命周期。语义生成、独立复核和语义检索统一通过宿主 `xiaonuan_memory` 辅助任务调用；插件不直连供应商或保存模型凭据。更正、撤销和遗忘按 revision 失效派生结果，旧模型返回不能覆盖新状态。安装保持模型总结关闭。
+
+配置、工具 action、管理员恢复与完整私有导出见 [私人记忆手册](../docs/private-memory.md)。该功能还要求宿主支持 `register_auxiliary_task` 和 `complete(task=...)`，可用 `host-check.py --source /absolute/hermes/source --memory` 静态核对。调用前逐次检查许可和预算；宿主静态形状通过不等于价格、认证、模型语义质量或渠道已验收。
 
 ## 自主生活循环
 

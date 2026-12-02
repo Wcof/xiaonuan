@@ -17,7 +17,7 @@ SNAPSHOTS = {
 }
 
 
-def check(root, snapshots=False, coding=False):
+def check(root, snapshots=False, coding=False, memory=False):
     rows, trees, texts = [], {}, {}
     for key, relative in (SNAPSHOTS if snapshots else FILES).items():
         path = root / relative
@@ -40,6 +40,9 @@ def check(root, snapshots=False, coding=False):
     complete = functions('llm', 'complete')
     arguments = {a.arg for n in complete for a in n.args.kwonlyargs + n.args.args}
     checks['llm.parameters'] = {'messages', 'provider', 'model', 'timeout', 'max_tokens', 'purpose'} <= arguments
+    if memory:
+        checks['memory.auxiliary_task'] = bool(functions('context', 'register_auxiliary_task'))
+        checks['memory.llm_task_parameter'] = 'task' in arguments
     checks['llm.trust_error'] = any(isinstance(n, ast.ClassDef) and n.name == 'PluginLlmTrustError'
                                   for n in ast.walk(trees['llm']))
     hooks = [n for n in ast.walk(trees['finalizer']) if isinstance(n, ast.Call) and n.args and
@@ -72,9 +75,10 @@ if __name__ == '__main__':
     group = p.add_mutually_exclusive_group(required=True)
     group.add_argument('--source', type=Path); group.add_argument('--snapshot', type=Path)
     p.add_argument('--coding', action='store_true', help='Also check co-located terminal preparation contracts')
+    p.add_argument('--memory', action='store_true', help='Also check private summary auxiliary-task contracts')
     args = p.parse_args()
     try:
-        result = check(args.source or args.snapshot, bool(args.snapshot), args.coding)
+        result = check(args.source or args.snapshot, bool(args.snapshot), args.coding, args.memory)
         print(json.dumps(result, indent=2)); raise SystemExit(0 if result['ok'] else 1)
     except (ValueError, OSError, SyntaxError) as exc:
         print(json.dumps(dict(ok=False, error=type(exc).__name__, action='Use a complete official source checkout and compatible Python parser.')))

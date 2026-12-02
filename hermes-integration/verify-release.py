@@ -25,7 +25,7 @@ def main():
     persona = subprocess.run([node, str(root / 'mcp-server/dist/persona.js')],
                              capture_output=True, text=True, encoding='utf-8', timeout=10, check=True)
     if not json.loads(persona.stdout).get('ai'): raise ValueError('invalid_persona')
-    for name in ['portable', 'coding']:
+    for name in ['portable', 'coding', 'archive', 'archive_runner', 'semantic']:
         path = root / 'hermes-integration' / f'{name}.py'
         spec = importlib.util.spec_from_file_location('verify_' + name, path)
         module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)

@@ -78,7 +78,7 @@ def install(home, units, node, service_mode='auto'):
         integration.mkdir(parents=True, exist_ok=True, mode=0o700)
         for name in ['__init__.py', 'companion.py', 'memory.py', 'life.py', 'outbox.py', 'life-admin.py',
                      'host-check.py', 'analyze.mjs', 'maintenance.py', 'identity_binding.py', 'identity-admin.py',
-                     'portable.py', 'coding.py']:
+                     'portable.py', 'coding.py', 'archive.py', 'archive_runner.py', 'semantic.py', 'memory-admin.py']:
             shutil.copy2(source / 'hermes-integration' / name, integration / name)
         shutil.copytree(dist, runtime / 'mcp-server/dist', dirs_exist_ok=True)
         (runtime / 'mcp-server/package.json').write_text('{"type":"module"}\n')
@@ -86,6 +86,7 @@ def install(home, units, node, service_mode='auto'):
         write_file(runtime / 'config/persona.json', json.dumps(persona, ensure_ascii=False))
         shutil.copy2(source / 'config/life.example.json', runtime / 'config/life.example.json')
         shutil.copy2(source / 'config/coding.example.json', runtime / 'config/coding.example.json')
+        shutil.copy2(source / 'config/memory.example.json', runtime / 'config/memory.example.json')
         plugin.mkdir(parents=True, exist_ok=True, mode=0o700)
         loader = (
             'import importlib.util\nfrom pathlib import Path\n'

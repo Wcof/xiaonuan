@@ -7,10 +7,11 @@ import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '1.5.5'
+VERSION = '1.6.0'
 MODULES = ['__init__.py', 'analyze.mjs', 'coding.py', 'companion.py', 'host-check.py',
            'identity-admin.py', 'identity_binding.py', 'install.py', 'life-admin.py',
-           'life.py', 'maintenance.py', 'memory.py', 'outbox.py', 'plugin.yaml', 'portable.py', 'addons.py']
+           'life.py', 'maintenance.py', 'memory.py', 'outbox.py', 'plugin.yaml', 'portable.py', 'addons.py',
+           'archive.py', 'archive_runner.py', 'semantic.py', 'memory-admin.py']
 
 
 def build():
@@ -27,7 +28,7 @@ def build():
         if path.is_symlink(): raise ValueError('symlink_build_artifact')
         files[path.relative_to(ROOT).as_posix()] = path.read_bytes()
     files['mcp-server/package.json'] = b'{"type":"module"}\n'
-    for name in ['coding.example.json', 'life.example.json', 'persona.example.json', 'hermes-addons.json']:
+    for name in ['coding.example.json', 'life.example.json', 'memory.example.json', 'persona.example.json', 'hermes-addons.json']:
         files['config/' + name] = (ROOT / 'config' / name).read_bytes()
     files['config/persona.json'] = (json.dumps(persona, ensure_ascii=False, indent=2) + '\n').encode()
     files['init-persona.mjs'] = (ROOT / 'init-persona.mjs').read_bytes()
@@ -44,10 +45,14 @@ def build():
             if path.is_symlink(): raise ValueError('symlink_skill_artifact')
             files[path.relative_to(ROOT).as_posix()] = path.read_bytes()
     # Keep the documentation's relative links valid in the standalone package.
-    for name in ['server-installation.md', 'hermes-addons.md', 'coding-cli.md']:
+    for name in ['server-installation.md', 'installation.md', 'hermes-addons.md', 'coding-cli.md',
+                 'private-memory.md', 'personal-agent-completion.md', 'xiaonuan-regression-test.md']:
         files['docs/' + name] = (ROOT / 'docs' / name).read_bytes()
+    files['hermes-integration/README.md'] = (ROOT / 'hermes-integration/README.md').read_bytes()
+    files['dsh-plugin/README.md'] = (ROOT / 'dsh-plugin/README.md').read_bytes()
     files['INSTALL.md'] = (ROOT / 'docs/server-installation.md').read_bytes().replace(
-        b'](hermes-addons.md)', b'](docs/hermes-addons.md)')
+        b'](hermes-addons.md)', b'](docs/hermes-addons.md)').replace(
+        b'](private-memory.md)', b'](docs/private-memory.md)')
     files['CODING.md'] = (ROOT / 'docs/coding-cli.md').read_bytes()
     files['DESKTOP.md'] = (ROOT / 'dsh-plugin/README.md').read_bytes()
     files['verify.py'] = (ROOT / 'hermes-integration/verify-release.py').read_bytes()

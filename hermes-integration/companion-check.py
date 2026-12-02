@@ -347,7 +347,8 @@ with tempfile.TemporaryDirectory(prefix='companion-', dir=scratch) as temp:
     a, _ = begin('请忘掉面试这件事')
     assert call('forget', key='面试', evidence=a['user_message'])['ok']; end(a)
     a, ctx = begin('面试如何？')
-    assert ctx['companion']['memories'] == []; end(a)
+    assert all(v['key'] != '面试' for v in ctx['companion']['memories'])
+    assert any(v['kind'] == 'preference' for v in ctx['companion']['memories']); end(a)
 
     # Scheduling: explicit consent, route isolation, quiet hours, cancel, repeat ticks and failures.
     due = (datetime.now(ZoneInfo('Asia/Shanghai')) + timedelta(days=1)).replace(hour=23, minute=0, second=0, microsecond=0)
@@ -419,16 +420,21 @@ with tempfile.TemporaryDirectory(prefix='companion-', dir=scratch) as temp:
     assert call('status')['followups']['dentist']['status'] == 'cancelled'; end(a)
     # Concurrent tools update separate keys under the same owner's file lock.
     a, _ = begin('请记住，我喜欢散步')
+    previous_keys = set(call('list')['memories'])
     from contextvars import copy_context
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         futures = [pool.submit(copy_context().run, call, 'remember', key=f'散步-{i}', evidence=a['user_message']) for i in range(4)]
         results = [f.result() for f in futures]
-    assert all(r['ok'] for r in results) and len(call('list')['memories']) == 4
+    assert all(r['ok'] for r in results)
+    assert set(call('list')['memories']) == previous_keys | {f'散步-{i}' for i in range(4)}
     end(a)
     with m._locked(m._identity(a)) as locked:
         state = m._read(locked)
         state['companion']['memories'] = {f'偏好-{i}': dict(text='请记住偏好', kind='preference', updated_at=i + 1) for i in range(99)}
         state['companion']['memories']['面试'] = dict(text='请记住周一面试', kind='unfinished', updated_at=0)
+        # This synthetic replacement is a legacy-state fixture, not a runtime
+        # write. Drop its old derived archive so migration builds matching refs.
+        state['companion'].pop('archive', None)
         m._write(locked, state)
     a, ctx = begin('面试是什么时候？')
     assert ctx['companion']['memories'][0]['key'] == '面试', 'Explicit match outranks newer preferences'
@@ -603,7 +609,7 @@ with tempfile.TemporaryDirectory(prefix='companion-contract-', dir=scratch) as t
         a, _ = begin('请记住，我喜欢蓝色')
         rejected = call('remember', key='颜色', evidence=a['user_message'], query='PRIVATE_ERROR_MARK')
         assert rejected.get('error') == 'UNEXPECTED_FIELDS', rejected
-        assert rejected['allowed_fields'] == ['evidence', 'key', 'kind']
+        assert rejected['allowed_fields'] == ['evidence', 'field', 'key', 'kind', 'section', 'value']
         assert 'PRIVATE_ERROR_MARK' not in json.dumps(rejected), 'Request values must not leak into errors'
         saved = call('remember', key='颜色', evidence=a['user_message'], kind='preference')
         assert saved['ok'] and saved.get('memory_saved') is True and saved.get('scheduled') is False, saved
@@ -612,7 +618,8 @@ with tempfile.TemporaryDirectory(prefix='companion-contract-', dir=scratch) as t
         end(a)
         a, ctx = begin('我是谁？')
         assert ctx['companion']['followup_status_counts']['pending'] == 0
-        assert ctx['companion']['memory_capabilities']['persistent_period_summaries'] is False
+        assert ctx['companion']['memory_capabilities']['persistent_period_summaries'] is True
+        assert ctx['companion']['saved_summary_count'] == 0, 'Capability support does not mean a summary already exists'
         assert '不要把新存原话称为迁入资料' in call('list')['source_note']
         assert call('remember', key='缺证据')['error'] == 'MISSING_FIELDS'
         assert call('preference', evidence='我是谁？', need='invalid')['error'] == 'INVALID_FIELD'

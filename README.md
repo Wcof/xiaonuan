@@ -13,9 +13,9 @@ Hermes 是主运行时，负责日常对话、私人记忆、能力执行和自�
 
 DeepSeek Harness Desktop 提供“小暖 · Hermes 日常”和“小暖 · DSH 编程”两个预设：前者将当前文本交给 Hermes，后者使用 DSH 模型和编程工具。用户明确选择执行入口，不按关键词切换预设；DSH 不创建第二套私人记忆或自主循环。Hermes 安装无需同时安装 DSH。
 
-服务器预构建安装包为 `dist/xiaonuan-server-1.5.5.zip`，附 SHA-256 文件；安装方法见 [服务器安装包说明](docs/server-installation.md)。包内保留 AI 人格，使用者资料采用中性模板，不带本机私人资料、运行数据或凭据。解压后可运行 `python3 verify.py` 做离线检查，再由使用者安装到服务器。
+服务器预构建安装包为 `dist/xiaonuan-server-1.6.0.zip`，附 SHA-256 文件；安装方法见 [服务器安装包说明](docs/server-installation.md)。包内保留 AI 人格，使用者资料采用中性模板，不带本机私人资料、运行数据或凭据。解压后可运行 `python3 verify.py` 做离线检查，再由使用者安装到服务器。
 
-构建后运行 `python3 install.py --hermes`，或根目录交互安装选择 `3`，会安装小暖并自动准备清单中的 23 个 skills、文档／浏览器依赖及多账号邮箱工具；`1.5.5` ZIP 已包含相同扩展入口。人格初始化完成后再在目标服务器执行该接入命令。清单、AI 初始化指令和分阶段命令见 [Hermes 扩展清单与初始化](docs/hermes-addons.md)；邮箱账号仍需分别授权。
+构建后运行 `python3 install.py --hermes`，或根目录交互安装选择 `3`，会安装小暖并自动准备清单中的 23 个 skills、文档／浏览器依赖及多账号邮箱工具；`1.6.0` ZIP 包含相同扩展入口。人格初始化完成后再在目标服务器执行该接入命令。清单、AI 初始化指令和分阶段命令见 [Hermes 扩展清单与初始化](docs/hermes-addons.md)；邮箱账号仍需分别授权。
 
 ## 当前入口
 
@@ -43,7 +43,7 @@ npm ci
 npm test
 ```
 
-`npm test` 包括 TypeScript 构建、情绪案例、MCP 路径与隐私、7／4／12 时间层与 Topic 读写闭环、生命周期、每日反思、跨会话陪伴场景、安装与维护入口检查，以及扩展安装器的重复执行、归档与失败保护检查。测试数据统一隔离在 `.tmp/soul-regression/`。
+`npm test` 包括 TypeScript 构建、情绪案例、MCP 路径与隐私、7／4／12 时间层与 Topic 读写闭环、生命周期、每日反思、跨会话陪伴场景、安装与维护入口检查，以及扩展安装器的重复执行、归档与失败保护检查；另含 Hermes 结构化资料、四层语义协议、Topic 复盘、费用恢复及私有导出。测试数据统一隔离在 `.tmp/soul-regression/`。
 
 ## DeepSeek Harness 插件
 
@@ -88,7 +88,9 @@ Hermes 模型可通过 `xiaonuan_companion` 工具保存用户明确要求记住
 
 例如：“请记住，我下周一有面试”“更正一下，面试改成周二”“忘掉面试这件事”“以后我难过时先听我说”。记忆写入以工具返回成功为准，不能只凭模型口头承诺判断。
 
-工具按 action 声明必填与可用字段，`evidence` 必须逐字保留本轮授权词。保存事实的回执明确 `scheduled=false`、`period_summary_saved=false`；只有 `schedule` 成功持久化才返回 `pending` 跟进回执，也不保证准点或实际送达。清空与恢复记录分别使用独立整句“删除全部记忆”和“恢复记录”；工具会给出准确命令和脱敏错误码。Hermes 当前仍未生成持久周／月／年语义总结。
+工具按 action 声明必填与可用字段，`evidence` 必须逐字保留本轮授权词。保存事实的回执明确 `scheduled=false`、`period_summary_saved=false`；只有 `schedule` 成功持久化才返回 `pending` 跟进回执，也不保证准点或实际送达。清空与恢复记录分别使用独立整句“删除全部记忆”和“恢复记录”；工具会给出准确命令和脱敏错误码。`summary` 为 `not_generated` 时不能声称已有周期产物。
+
+Hermes 授权资料提供 Dialogue／Events／Facts／Open Loops 四区、basic／health 资料投影和带版本的来源查询。日、ISO 周、自然月、自然年语义总结逐层消费下层资料，另有 Topic 的激活、归档复盘与重开；更正或遗忘会使派生结果立即失效。模型生成后还须通过程序来源校验和单独模型复核。安装默认关闭模型总结，管理员须配置宿主 `xiaonuan_memory` 辅助任务、许可、价格、预算和有效期；费用未决会暂停新的模型调用。语义检索、状态核对、恢复与私有导出见 [私人记忆与分层总结](docs/private-memory.md)。
 
 主动跟进是用户授权的单次联系，默认北京时间 22:00 至 08:00 免打扰，每人每天最多一次。自主生活循环另外使用 Hermes 的 `ctx.llm.complete` 和只读工具，在 `config/life.example.json` 的管理员范围内运行；默认关闭，必须填写 provider／model 价格、工具费用、来源范围和有效期，并按 [运行机制](hermes-integration/README.md) 配置宿主对这两个模型参数的覆盖许可。宿主明确的调用前权限拒绝不会产生未知费用；超时和用量不明仍暂停后台活动，普通对话继续。对外分享必须配置固定目标，兼容官方新旧发送模块；结果不明不重发。详细状态、恢复和隐私边界见运行机制。
 
@@ -119,7 +121,9 @@ MCP 的诊断日志不记录原始输入、下游回复或最终回复；新增�
 - `hermes-integration/README.md`：Soul 参数、状态路径、定时器与停用方法。
 - [安装与首次初始化](docs/installation.md)：私有安装、宿主缺失时的官方安装、新用户人格引导与数据隔离。
 - [Hermes 扩展清单与初始化](docs/hermes-addons.md)：23 项默认 skills、一次安装指令、浏览器／文档、多供应商邮箱、账号授权、重复安装与调研依据。
-- [整体回归测试](docs/xiaonuan-regression-test.md)：181 项结果验收、合成输入、产物位置、隔离探针及需求符合性判定。
+- [私人记忆与分层总结](docs/private-memory.md)：来源、资料投影、自然周期、Topic、模型任务、预算恢复和私有导出。
+- [2026-12-02 实现与交付记录](docs/xiaonuan-completion-2026-12-02.md)：新记忆入口、实际回归、模型配额阻塞及尚未完成的范围；不代表 205 项全通过。
+- [整体回归测试](docs/xiaonuan-regression-test.md)：205 项结果验收、合成输入、产物位置、隔离探针及需求符合性判定。
 - [2026-12-01 隔离回归报告](docs/xiaonuan-regression-report-2026-12-01.md) 与 [181 项执行台账](docs/xiaonuan-regression-results-2026-12-01.md)：工具返回、记忆文件链、产物内容、边界矩阵及真实宿主待验范围。
 - [2026-11-30 服务器回归报告](docs/xiaonuan-regression-report-2026-11-30.md) 与 [181 项执行台账](docs/xiaonuan-regression-results-2026-11-30.md)：已验证范围、记忆缺陷、模型调用问题及待补前置条件。
 - [1.5.5 回归修复与交付](docs/xiaonuan-fixes-2026-12-01.md)：6 个明确缺陷的修复、输出验证及服务器更新记录。

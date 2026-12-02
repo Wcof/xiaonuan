@@ -100,6 +100,7 @@ with tempfile.TemporaryDirectory(dir=scratch) as temp:
     (independent / 'config').mkdir()
     shutil.copy2(root / 'config/life.example.json', independent / 'config/life.example.json')
     shutil.copy2(root / 'config/coding.example.json', independent / 'config/coding.example.json')
+    shutil.copy2(root / 'config/memory.example.json', independent / 'config/memory.example.json')
     new_persona = json.loads((root / 'config/persona.example.json').read_text())
     new_persona['ai']['name'] = '独立伙伴'
     new_persona['master']['name'] = '新使用者'
@@ -125,6 +126,7 @@ with tempfile.TemporaryDirectory(dir=scratch) as temp:
     portable_runtime = load('portable_plugin', portable_home / 'plugins/xiaonuan-soul/__init__.py')._runtime
     assert (portable_runtime.ROOT / 'maintenance.json').is_file()
     assert (portable_runtime.ROOT / 'config/coding.example.json').is_file()
+    assert (portable_runtime.ROOT / 'config/memory.example.json').is_file()
     assert 'xiaonuan_coding' in tools
     assert not (portable_home / 'state/xiaonuan-soul/coding.json').exists(), 'No administrator policy is enabled by installation'
 print('PASS: installer preflight, installed hooks, Node path, repeat install, state preservation, backups, timer, maintenance')

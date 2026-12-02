@@ -1,8 +1,8 @@
 # 服务器安装包说明
 
-浏览器、文档、RSS、多账号邮箱和默认 skills 已随 `1.5.5` 打包，安装入口默认一次安装完整清单。范围、依赖和 AI 初始化指令见 [Hermes 扩展清单与初始化](hermes-addons.md)。
+浏览器、文档、RSS、多账号邮箱和默认 skills 随 `1.6.0` 打包，安装入口默认一次安装完整清单。范围、依赖和 AI 初始化指令见 [Hermes 扩展清单与初始化](hermes-addons.md)。
 
-交付物为 `xiaonuan-server-1.5.5.zip`，内含预构建 Hermes Soul 插件及共享情绪引擎、人格初始化、扩展清单与离线检查。保留小暖的 AI 人格，使用者资料采用中性模板；不含维护者 `master` 资料、密钥、对话、状态、日志、Git 历史或 node_modules。可选 Desktop 包为 `dsh-xiaonuan-0.2.0.tgz`，两者分别安装。
+交付物为 `xiaonuan-server-1.6.0.zip`，内含预构建 Hermes Soul 插件及共享情绪引擎、人格初始化、扩展清单、授权资料与语义模块及离线检查。保留小暖的 AI 人格，使用者资料采用中性模板；不含维护者 `master` 资料、密钥、对话、状态、日志、Git 历史或 node_modules。可选 Desktop 包为 `dsh-xiaonuan-0.2.0.tgz`，两者分别安装。
 
 安装代码不等于迁移私人身份：新服务器没有自动获得你的姓名、旧对话或本机记忆。本人私聊可通过明确的“请记住……”建立资料，再重开会话验证；迁移旧资料须先确定来源、目标身份和范围，不能将 `master` 放入所有会话共享的系统提示。`/new` 不删除已保存的插件记忆。
 
@@ -16,7 +16,7 @@ Linux／Ubuntu、macOS、Windows 都有对应路径与锁实现。Windows 的数
 
 ## 解压与离线检查
 
-将 ZIP 和 `.sha256` 上传到服务器，校验下载完整性并解压到自己的目录。此校验不是发行签名。进入解压的 `xiaonuan-server-1.5.5` 目录，执行：
+将 ZIP 和 `.sha256` 上传到服务器，校验下载完整性并解压到自己的目录。此校验不是发行签名。进入解压的 `xiaonuan-server-1.6.0` 目录，执行：
 
 ```bash
 python3 verify.py
@@ -31,7 +31,7 @@ Windows 使用 Hermes 所在 Python 的 `python verify.py`。脚本核对包文�
 安装前使用 Hermes 的 Python 对实际宿主源码执行接口预检：
 
 ```bash
-python3 hermes-integration/host-check.py --source /absolute/hermes/source --coding
+python3 hermes-integration/host-check.py --source /absolute/hermes/source --coding --memory
 ```
 
 检查器识别集中于 `hermes_cli/plugins.py` 和拆分到 `hermes_cli/plugins_context.py` 的接口布局，仍逐项检查钩子、会话范围、发送授权和终端参数。静态检查通过只说明源码契约匹配，安装后还需确认实际加载和工具注册。
@@ -82,6 +82,10 @@ systemctl --user enable --now xiaonuan-soul-decay.timer xiaonuan-soul-reflection
 可选的 DSH 插件安装在 Desktop 所在机器，精确适配 `0.2.2-rc.5`。它提供 Hermes 日常和 DSH 编程两个预设，日常连接服务器上的 Hermes Runs API。远程地址必须 HTTPS；HTTP 仅允许 loopback，因此 SSH 隧道也可以连接本机 loopback。插件不替你开放端口、配置 TLS 或修改防火墙。
 
 地址、凭据、任务控制和身份绑定按同包 `DESKTOP.md` 操作，源码中对应 `dsh-plugin/README.md`。本人独占 profile／API key 时，可在服务器显式执行 `identity-admin.py`，将 API 入口映射到 CLI 的小暖状态。未绑定时保持身份隔离。只读生活台读取 Desktop 本机路径；它不会通过远程 API 同步服务器档案。
+
+## 私人资料与总结模型
+
+安装包包含授权资料、分层语义模块、`memory-admin.py` 和 `config/memory.example.json`。安装不会启用后台模型总结，也不迁入私人来源。启用、自然周期、模型任务、费用恢复和私有导出按 [私人记忆手册](private-memory.md) 执行；不明单价或未确认宿主权限不能用默认零费用替代。
 
 ## 服务器验收
 

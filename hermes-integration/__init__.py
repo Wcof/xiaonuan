@@ -46,6 +46,10 @@ _coding_spec = importlib.util.spec_from_file_location('xiaonuan_coding', Path(__
 _coding = importlib.util.module_from_spec(_coding_spec)
 _coding_spec.loader.exec_module(_coding)
 coding = _coding.Coding(globals())
+_archive_runner_spec = importlib.util.spec_from_file_location('xiaonuan_archive_runner', Path(__file__).with_name('archive_runner.py'))
+_archive_runner = importlib.util.module_from_spec(_archive_runner_spec)
+_archive_runner_spec.loader.exec_module(_archive_runner)
+memory_archive = _archive_runner.ArchiveRunner(globals())
 GUIDANCE = """依照下面的人格配置，以温暖、坦诚、自然的中文提供陪伴与任务协作。
 每轮附带的 xiaonuan_soul_context 是本地关键词算法的估计，只用于调整表达，不是心理诊断。
 用户有情绪时先简短回应感受，再完成请求；纯技术任务直接处理，保持代码、命令和事实准确。
@@ -179,6 +183,8 @@ def _locked(owner):
 def _read(path):
     if not path.exists():
         return {"pad_vector": BASELINE.copy(), "timestamp": time.time(), "turn_count": 0, "completed_turns": []}
+    if path.is_symlink() or path.stat().st_size > 16000000:
+        raise ValueError('Invalid or oversized private state')
     state = json.loads(path.read_text(encoding='utf-8'))
     _decayed(state, time.time())  # Corrupt state is reported, never silently replaced.
     _drift(state)
@@ -187,7 +193,10 @@ def _read(path):
 
 
 def _write(path, value):
-    _write_text(path, json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False))
+    serialized = json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False)
+    if len(serialized.encode()) > 16000000:
+        raise ValueError('Private state capacity reached; export and review before continuing')
+    _write_text(path, serialized)
 
 
 def _write_text(path, text):
@@ -463,6 +472,7 @@ def register(ctx):
     ctx.register_hook("post_llm_call", post_llm_call)
     ctx.register_hook("on_session_end", on_session_end)
     life.host = ctx
+    memory_archive.register(ctx)
     life.register(ctx)
     companion.register(ctx)
     coding.register(ctx)
