@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-Soul 1.6.0 已实现授权资料四区、basic／health 投影、来源版本、日／ISO 周／自然月／自然年语义管线、Topic 生命周期、语义检索、费用恢复及完整私有导出，并已在 Linux 服务器官方热重载。Hermes 仍是唯一 owner，后台总结保持关闭。本机与 Linux 隔离标准回归已通过；真实宿主辅助任务有成功调用，但完整分层内容验收先遇到内容缺陷，修复后又受账号 EndpointTPM／RPM 限制，尚未完成。实际账号资费未核实，不能将合成记账单价用于生产。范围、证据与未完成项见 [本轮记录](docs/xiaonuan-completion-2026-12-02.md) 和 [实施检查点](docs/personal-agent-completion.md)。1.6.0 的精确包与部署后健康检查已通过，GitHub 推送仍待最终核对。
+Soul 1.6.0 已实现授权资料四区、basic／health 投影、来源版本、日／ISO 周／自然月／自然年语义管线、Topic 生命周期、语义检索、费用恢复及完整私有导出，并已在 Linux 服务器官方热重载。Hermes 仍是唯一 owner，后台总结保持关闭。本机与 Linux 隔离标准回归已通过；真实宿主辅助任务有成功调用，但完整分层内容验收先遇到内容缺陷，修复后又受账号 EndpointTPM／RPM 限制，尚未完成。实际账号资费未核实，不能将合成记账单价用于生产。范围、证据与未完成项见 [本轮记录](docs/xiaonuan-completion-2026-12-02.md) 和 [实施检查点](docs/personal-agent-completion.md)。1.6.0 的精确包与部署后健康检查已通过，运行源码提交 d9eab64 已推送 GitHub main 并核对远端 HEAD。
 
 Hermes Soul `1.6.0` 保持日常对话、能力、私人记忆和自主生活的主体，沿用此前的危机任务安全分支、Topic 近期索引、技术否定处理、诊断重启读取、身份冷启动及同 home 安装互斥。同机专业编程支持 Codex CLI、Claude Code、官方 DSH CLI 和 Kimi 的原生终端参数准备，执行／审批／进程归 Hermes。没有可用 CLI 且尚未启动时使用当前 Hermes 自身工具。DSH `dsh-xiaonuan 0.2.0` 精确适配 `0.2.2-rc.5`，提供 Hermes 日常与 DSH 编程双预设、鉴权连接设置、任务控制和只读生活台；显式 API owner 绑定可共享小暖私人身份，不合并聊天日志。
 
@@ -18,7 +18,7 @@ Hermes Soul `1.6.0` 保持日常对话、能力、私人记忆和自主生活的
 
 ## 最近完成
 
-- 2026-12-02 11:54：完成 Soul 1.6.0 的私人资料、来源版本、四时间层语义管线、Topic 生命周期、语义检索、费用恢复和完整私有导出，补齐事项隔离、当前事实锚点、否定授权及完整导出等 9 个缺陷修复，回归手册扩展为 205 项。精确包已部署并官方热重载，状态、人格与配置保留；后台总结保持关闭，完整真实内容受账号配额与资费门槛阻塞，GitHub 推送待最终核对。范围见 [本轮交付记录](docs/xiaonuan-completion-2026-12-02.md)。
+- 2026-12-02 12:00：完成 Soul 1.6.0 的私人资料、来源版本、四时间层语义管线、Topic 生命周期、语义检索、费用恢复和完整私有导出，补齐事项隔离、当前事实锚点、否定授权及完整导出等 9 个缺陷修复，回归手册扩展为 205 项。精确包已部署并官方热重载，状态、人格与配置保留；源码 d9eab64 已推送 main 并核对。后台总结保持关闭，完整真实内容受账号配额与资费门槛阻塞。范围见 [本轮交付记录](docs/xiaonuan-completion-2026-12-02.md)。
 
 - 2026-12-01 22:24：完成 [1.5.5 回归修复与服务器更新](docs/xiaonuan-fixes-2026-12-01.md)。修复 6 个明确缺陷及诊断缺文件导致重启漏读，新增输出／协议与跨进程安装回归；同步长期手册，保留原始失败报告。Linux 官方热重载成功，53 个适用运行文件一致，3 条记忆、人格及配置保留；源码提交 c588bf3 已推送 main，未升级宿主或外发。分层语义总结定义仍待确认。
 
@@ -60,7 +60,7 @@ Hermes Soul `1.6.0` 保持日常对话、能力、私人记忆和自主生活的
 
 ## 最近验证
 
-- 2026-12-02 11:54：本机 Node 24.22.3 与 Linux 隔离源码 npm ci／npm test 通过（构建及 19 组检查），DSH ci／build／21 tests／pack 通过；新增 semantic 16 项、archive-runtime 16 项、memory-admin 8 项及 archive 8 组通过。精确 1.6.0 ZIP 的 83 文件／22 链接／中性资料／portable 安装、21 项宿主契约、58 个 runtime 哈希及受保护资料核验通过；官方热重载无需重启，微信 connected，新心跳 ticks 增长且 status=ok。真实四层内容遇到 EndpointTPM／RPM 限制，最新 Harness 审查超时，不计通过；205 项不是全通过。
+- 2026-12-02 12:00：本机 Node 24.22.3 与 Linux 隔离源码 npm ci／npm test 通过（构建及 19 组检查），DSH ci／build／21 tests／pack 通过；新增 semantic 16 项、archive-runtime 16 项、memory-admin 8 项及 archive 8 组通过。精确 1.6.0 ZIP 的 83 文件／22 链接／中性资料／portable 安装、21 项宿主契约、58 个 runtime 哈希及受保护资料核验通过；官方热重载无需重启，微信 connected，新心跳 ticks 增长且 status=ok。205 唯一编号、61 个本地链接、40 张表格、进度上限、提交清单与 git diff --check 通过，远端 main 与 d9eab64 一致。真实四层内容遇到 EndpointTPM／RPM 限制，最新 Harness 审查超时，不计通过；205 项不是全通过。
 
 - 2026-12-01 22:24：本机与 Linux 中性隔离源码 npm ci／npm test 通过（构建及 15 组检查），新增输出／stdio 28 项、同 home 安装互斥通过；DSH ci／build／21 tests／pack 通过，附录 A 17／17、B 11／11。1.5.5 ZIP 离线 72 文件校验、portable 安装、19 项宿主契约、53 项 runtime 哈希和真实模型 6 步通过。官方热重载无需重启，PID 297987、微信 connected，部署后健康 ticks 增长且 status=ok。真实 Desktop／CLI、账号与送达未验收。
 

@@ -44,9 +44,11 @@
 - 北京时间 2026-12-02 11:51，服务器通过既有安装器安装到独立 runtime，并由 Hermes 官方入口热重载；无需重启，网关 PID 保持不变，微信 connected。更新前创建了加载器和服务单元备份，恢复说明随私有安装回执保存。
 - 21 项宿主源码契约、58 个适用 runtime 文件哈希及既有人格快照核对通过。原有 1 个身份、3 条授权资料和 0 条跟进保留，受保护配置及私人状态哈希未变；现有私人 profile 通过新归档校验，核验没有写入用户资料。
 - 北京时间 2026-12-02 11:53 复核：热更新后的健康心跳 ticks 从 7827 增至 7828，status=ok、无扫描错误，网关与微信连接正常。两个维护 timer 保持 active／waiting；生产 memory_enabled=false。新工具和提示按宿主回执在新会话生效，可用 /new 刷新后体验。
-- 构建后只补充故障测试及仓库交付文档，运行源码与已部署精确包一致；包内实施计划保留构建时快照，实际交付状态以本记录和 ROADMAP.md 为准。GitHub 推送结果在完成后核对，不能用本地提交代替远程确认。
+- 构建后只补充故障测试及仓库交付文档，运行源码与已部署精确包一致；包内实施计划保留构建时快照，实际交付状态以本记录和 ROADMAP.md 为准。北京时间 2026-12-02 12:00，运行源码提交 d9eab6451d0505d8d5835b8b8aea132a40a34ee3 已推送 GitHub main，并通过远端 HEAD 核对；随后补记的交付文档提交见 Git 历史及私有安装回执。
 
-精确包证据为 .tmp/soul-regression/complete-20261201/package-final-verified/result.json，私有部署证据为同目录下的 deployment-result.json 和 deployment-health.json。服务器地址、私人状态、凭据及部署回执不进入公开源码。
+最终仓库核对通过：205 个唯一业务用例且原 181 项保留，61 个文档本地链接、40 张 Markdown 表格和两组各 20 条的进度记录有效；git diff --check 通过。提交采用 28 个文件的明确清单，密钥格式扫描无命中，未纳入运行数据、原始规则、本地索引或真实配置；格式扫描不等于对既有公开历史的完整隐私审计。
+
+精确包证据为 .tmp/soul-regression/complete-20261201/package-final-verified/result.json，私有部署证据为同目录下的 deployment-result.json、deployment-health.json 和 delivery-check-result.json。服务器地址、私人状态、凭据及部署回执不进入公开源码。
 
 ## 真实模型证据与未过门槛
 
