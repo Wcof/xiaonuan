@@ -64,6 +64,22 @@ Topic 状态修改要求独立直接命令：“激活＜key＞”“归档＜ke
 
 插件注册原生 `xiaonuan_memory` 辅助任务，生成、单独复核和语义检索均经 `ctx.llm.complete(task="xiaonuan_memory")` 执行。供应商参数由管理员在 Hermes 的 `auxiliary.xiaonuan_memory` 中配置，不修改普通对话的全局模型。例如，经核实支持关闭思考的模型可设置该任务的 `reasoning_effort: none`；不能将此参数套用于不支持的模型。缺少宿主辅助任务接口时调用前拒绝，不绕过宿主直连。
 
+自定义供应商使用专用密钥变量时，辅助任务也须显式填写与主模型相同的 `key_env` 和 `api_mode`；只复制 provider／model／base_url 不能证明认证一致。下面的值须逐项取自当前主模型配置，`key_env` 填变量名，不复制密钥正文：
+
+```yaml
+auxiliary:
+  xiaonuan_memory:
+    provider: YOUR_PROVIDER
+    model: YOUR_MODEL
+    base_url: YOUR_BASE_URL
+    key_env: YOUR_EXISTING_KEY_ENV_NAME
+    api_mode: YOUR_API_MODE
+```
+
+先通过宿主原生解析器核对该任务的账号、接口和协议，再验证真实生成及独立复核。模型列表查询成功不证明辅助任务使用了同一认证。认证失败与 HTTP 429 分别诊断，不通过修改全局模型或复制凭据兜底。
+
+后台 runner 在单进程内使用一个工作线程，并以跨进程锁互斥；`max_jobs` 是每批顺序处理的 job 数，不是并发数。`interval_seconds` 只限制批次启动间隔，一个 job 仍可能按事项连续调用生成和复核，因此每批 1 个、间隔 600 秒也不保证满足供应商 RPM／TPM。发生限流时保留真实错误及费用状态，不将调低批量大小视为已经消除限流。免费单价也必须有当前官方资费依据和有限许可，不能将合成计费夹具用于生产。
+
 调用前预留费用，按对应模型的实际 token 用量计费估算；宿主提供更高估算时取较高值。估算不是供应商账单。身份不符、超时、崩溃或用量不明时保留 inflight，暂停新的模型调用；普通对话和事实保存继续。宿主能证明调用前拒绝权限时，释放该次预留。
 
 同一 revision 的同一 job 连续三次已知失败后返回 failed_retry_required，不无限消耗预算。管理员核对原因后可清除指定失败计数，命令本身不调用模型：
