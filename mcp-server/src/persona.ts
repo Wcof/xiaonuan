@@ -13,7 +13,17 @@ export interface PersonaAI {
     traits: Record<string, number>;
     tone_templates: Record<string, string>;
     guidance: string[];
+    // Optional L1 fields (ADR-0001). Absent means behaviour is unchanged.
+    voice?: string[];
+    signatures?: PersonaSignature[];
+    avoid?: PersonaAvoid[];
+    facts?: PersonaFact[];
 }
+
+// A budget is a ceiling below the wanted share, never a quota; `default` states when it stays out.
+export interface PersonaSignature { text: string; default: string; max_per_conversation: number; scenes: string[] }
+export interface PersonaAvoid { rule: string; instead: string[] }
+export interface PersonaFact { fact: string; when: string }
 
 export interface RuntimePersona {
     ai: PersonaAI;
@@ -30,9 +40,40 @@ function text(value: unknown, field: string, limit = 200): string {
     return value;
 }
 
-function texts(value: unknown, field: string): string[] {
-    if (!Array.isArray(value) || value.length > 8) throw new Error(`Invalid persona field: ${field}`);
-    return value.map(v => text(v, field));
+function texts(value: unknown, field: string, max = 8, limit = 200, min = 0): string[] {
+    if (!Array.isArray(value) || value.length > max || value.length < min) throw new Error(`Invalid persona field: ${field}`);
+    return value.map(v => text(v, field, limit));
+}
+
+function items<T>(value: unknown, field: string, max: number, parse: (item: Record<string, unknown>) => T): T[] {
+    if (!Array.isArray(value) || value.length > max) throw new Error(`Invalid persona field: ${field}`);
+    return value.map(v => parse(object(v, field)));
+}
+
+function exact(item: Record<string, unknown>, keys: string[], field: string) {
+    const got = Object.keys(item);
+    if (got.length !== keys.length || got.some(k => !keys.includes(k))) throw new Error(`Invalid persona field: ${field}`);
+}
+
+function optionalL1(ai: Record<string, unknown>): Partial<PersonaAI> {
+    const out: Partial<PersonaAI> = {};
+    if (ai.voice !== undefined) out.voice = texts(ai.voice, 'voice', 6, 120);
+    if (ai.signatures !== undefined) out.signatures = items(ai.signatures, 'signatures', 4, s => {
+        exact(s, ['text', 'default', 'max_per_conversation', 'scenes'], 'signatures');
+        const n = s.max_per_conversation;
+        if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > 3) throw new Error('Invalid persona field: signatures');
+        return { text: text(s.text, 'signatures', 60), default: text(s.default, 'signatures', 60),
+                 max_per_conversation: n, scenes: texts(s.scenes, 'signatures', 4, 20, 1) };
+    });
+    if (ai.avoid !== undefined) out.avoid = items(ai.avoid, 'avoid', 6, a => {
+        exact(a, ['rule', 'instead'], 'avoid');
+        return { rule: text(a.rule, 'avoid', 80), instead: texts(a.instead, 'avoid', 3, 80, 2) };
+    });
+    if (ai.facts !== undefined) out.facts = items(ai.facts, 'facts', 6, f => {
+        exact(f, ['fact', 'when'], 'facts');
+        return { fact: text(f.fact, 'facts', 80), when: text(f.when, 'facts', 40) };
+    });
+    return out;
 }
 
 export function validatePersona(value: unknown): RuntimePersona {
@@ -60,10 +101,11 @@ export function validatePersona(value: unknown): RuntimePersona {
             interaction_style: { tone: style.tone, language: style.language, emoji_usage: style.emoji_usage },
             traits: traits as Record<string, number>, tone_templates: templates as Record<string, string>,
             guidance: texts(ai.guidance, 'guidance'),
+            ...optionalL1(ai),
         },
         master: { name: text(master.name, 'master.name', 80), nickname: texts(master.nickname, 'master.nickname'), timezone },
     };
-    if (JSON.stringify(persona.ai).length > 2000) throw new Error('Persona context exceeds 2000 characters');
+    if (JSON.stringify(persona.ai).length > 2600) throw new Error('Persona context exceeds 2600 characters');
     return persona;
 }
 

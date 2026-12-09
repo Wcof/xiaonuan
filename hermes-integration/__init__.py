@@ -60,6 +60,9 @@ GUIDANCE = """依照下面的人格配置，以温暖、坦诚、自然的中文
 """ + _companion.GUIDANCE
 
 
+BEHAVIOR_LIMIT = 3800  # host max_chars is 4000
+
+
 def _vector(value):
     if not isinstance(value, dict):
         raise ValueError("Invalid PAD vector")
@@ -467,6 +470,9 @@ def register(ctx):
         "不编造技术来源，不冒充真人，不声称具有真实意识。\n"
     )
     guidance = identity + GUIDANCE + '\n人格配置：\n' + json.dumps(persona, ensure_ascii=False)
+    # Hermes drops an over-limit section whole (persona included); fail loudly with headroom instead.
+    if len(guidance) > BEHAVIOR_LIMIT:
+        raise RuntimeError(f"behavior section exceeds {BEHAVIOR_LIMIT} chars ({len(guidance)})")
     ctx.register_system_prompt_section("xiaonuan-soul.behavior", guidance, max_chars=4000)
     ctx.register_hook("pre_llm_call", pre_llm_call)
     ctx.register_hook("post_llm_call", post_llm_call)

@@ -3,7 +3,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promi
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { loadPersona } from '../mcp-server/dist/persona.js';
+import { loadPersona, validatePersona } from '../mcp-server/dist/persona.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const scratch = path.join(root, '.tmp/soul-regression');
@@ -53,5 +53,29 @@ try {
   await assert.rejects(loadPersona(sandbox), /Invalid config\/persona.local.json/);
   await writeFile(localFile, JSON.stringify({ ...persona, master: { ...persona.master, timezone: 'Invalid/Zone' } }));
   await assert.rejects(loadPersona(sandbox), /Invalid config\/persona.local.json/);
+  // Optional L1 fields: absent keeps old shape, valid passes, malformed rejects, oversize rejects.
+  const base = JSON.parse(await readFile(path.join(root, 'config/persona.example.json'), 'utf8'));
+  assert.deepEqual(Object.keys(validatePersona(base).ai).filter(k => ['voice', 'signatures', 'avoid', 'facts'].includes(k)), []);
+  const l1 = { voice: ['纯任务时直接给结果。'],
+    signatures: [{ text: '小反驳', default: '场景不合适就不出现', max_per_conversation: 1, scenes: ['闲聊'] }],
+    avoid: [{ rule: '不连续反问', instead: ['说出判断', '给一个具体选项'] }],
+    facts: [{ fact: '没检索到的往事坦白说想不起来，不否认、不编。', when: '被问到旧事时' }] };
+  const ok = validatePersona({ ...base, ai: { ...base.ai, ...l1 } });
+  assert.deepEqual(ok.ai.avoid, l1.avoid); assert.deepEqual(ok.ai.facts, l1.facts);
+  const bad = patch => assert.throws(() => validatePersona({ ...base, ai: { ...base.ai, ...patch } }), /Invalid persona field|exceeds/);
+  bad({ voice: 'x' });
+  bad({ voice: Array(7).fill('a') });
+  bad({ voice: ['a'.repeat(121)] });
+  bad({ avoid: [{ rule: 'r', instead: ['only one'] }] });
+  bad({ avoid: [{ rule: 'r', instead: ['a', 'b', 'c', 'd'] }] });
+  bad({ signatures: [{ ...l1.signatures[0], max_per_conversation: 4 }] });
+  bad({ signatures: [{ ...l1.signatures[0], max_per_conversation: 1.5 }] });
+  bad({ signatures: [{ text: 't', max_per_conversation: 1, scenes: ['s'] }] });
+  bad({ signatures: [{ ...l1.signatures[0], scenes: [] }] });
+  bad({ facts: [{ fact: 'f' }] });
+  bad({ facts: [{ fact: 'f', when: 'w', extra: 1 }] });
+  bad({ voice: Array(6).fill('长'.repeat(120)), facts: Array(6).fill({ fact: '长'.repeat(80), when: '长'.repeat(40) }),
+        avoid: Array(6).fill({ rule: '长'.repeat(80), instead: Array(3).fill('长'.repeat(80)) }) });
+  console.log('PASS: L1 optional fields (absent, valid, malformed, oversize)');
   console.log('PASS: new persona onboarding, cancellation, EOF, timezone, local priority, privacy, exclusive save, invalid-state rejection');
 } finally { await rm(sandbox, { recursive: true, force: true }); }

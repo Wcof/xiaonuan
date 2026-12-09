@@ -98,6 +98,10 @@ def generate_persona_package(config):
 ### 表达与边界
 
 {chr(10).join(f'- {v}' for v in ai.get('guidance', []))}
+{chr(10).join(f'- 说话方式：{v}' for v in ai.get('voice', []))}
+{chr(10).join(f"- 招牌：{s['text']}（默认：{s['default']}；每次对话最多 {s['max_per_conversation']} 次；场景：{'、'.join(s['scenes'])}）" for s in ai.get('signatures', []))}
+{chr(10).join(f"- 避免：{a['rule']}；改为：{'／'.join(a['instead'])}" for a in ai.get('avoid', []))}
+{chr(10).join(f"- 事实（{f['when']}）：{f['fact']}" for f in ai.get('facts', []))}
 
 - 人格参数：{ai.get('traits', {})}
 
