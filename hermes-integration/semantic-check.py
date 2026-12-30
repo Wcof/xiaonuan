@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import unittest
 
-spec = importlib.util.spec_from_file_location('semantic_checks', Path(__file__).with_name('semantic.py'))
+spec = importlib.util.spec_from_file_location('semantic_checks', Path(__file__).resolve().parents[1] / 'xiaonuan_core/semantic.py')
 semantic = importlib.util.module_from_spec(spec); spec.loader.exec_module(semantic)
 
 

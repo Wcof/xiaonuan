@@ -44,45 +44,46 @@ class AdminChecks(unittest.TestCase):
         self.assertEqual(self.cli('check')['issues'], ['disabled'])
         self.assertEqual((self.state / 'memory.json').stat().st_mode & 0o777, 0o600)
 
-    def test_recovery_requires_exact_reservation_and_monotonic_accounting(self):
+    def test_recovery_requires_exact_call_id_and_clears_inflight(self):
         self.cli('init')
         runner = self.runtime.memory_archive
-        with runner.ledger() as value:
-            value.update(day='2026-12-02', spent_cny=.3, inflight=dict(id='a' * 32, at=1, reserve_cny=.2))
-        self.cli('reconcile-cost', '--call-id', 'b' * 32, '--spent-cny', '.5', '--reference', 'fixture-bill', success=False)
-        self.cli('reconcile-cost', '--call-id', 'a' * 32, '--spent-cny', '.2', '--reference', 'fixture-bill', success=False)
+        with runner.progress() as value:
+            value.update(inflight=dict(id='a' * 32, at=1), last_error='memory_upstream_error')
+        self.cli('review-call', '--call-id', 'b' * 32, success=False)
         self.assertIsNotNone(self.cli('status')['inflight'])
-        result = self.cli('reconcile-cost', '--call-id', 'a' * 32, '--spent-cny', '.5', '--reference', 'fixture-bill')
-        self.assertTrue(result['reconciled'])
-        self.assertEqual(self.cli('status')['spent_cny'], .5)
-        self.assertIsNone(self.cli('status')['inflight'])
-        audit = json.loads((self.state / ('memory-accounting-' + 'a' * 32 + '.json')).read_text())
-        self.assertEqual(audit['reference'], 'fixture-bill')
-        self.assertEqual(audit['reservation']['id'], 'a' * 32)
+        result = self.cli('review-call', '--call-id', 'a' * 32)
+        self.assertTrue(result['reviewed'])
+        status = self.cli('status')
+        self.assertNotIn('spent_cny', status)
+        self.assertIsNone(status['inflight'])
+        self.assertIsNone(status['last_error'])
 
     def test_recovery_respects_live_runner_lock(self):
         self.cli('init')
         with self.runtime._portable.acquire_lock(self.state / 'memory-runner.lock'):
-            self.cli('reconcile-cost', '--call-id', 'a' * 32, '--spent-cny', '1', '--reference', 'fixture', success=False)
+            self.cli('review-call', '--call-id', 'a' * 32, success=False)
 
-    def test_recovery_resumes_after_audit_written_without_replaying_a_call(self):
+    def test_legacy_ledger_recovery_preserves_historical_file_and_clears_progress(self):
         self.cli('init')
-        reservation = dict(id='c' * 32, at=1, reserve_cny=.2)
-        with self.runtime.memory_archive.ledger() as value:
-            value.update(day='2026-12-02', spent_cny=.3, inflight=reservation)
-        audit = self.state / ('memory-accounting-' + 'c' * 32 + '.json')
-        previous = dict(call_id='c' * 32, reservation=reservation, spent_cny=.5,
-            previous_spent_cny=.3, reference='fixture-bill', reviewed_at=1)
-        audit.write_text(json.dumps(previous))
-        before = audit.read_bytes()
-        self.cli('reconcile-cost', '--call-id', 'c' * 32, '--spent-cny', '.6',
-                 '--reference', 'fixture-bill', success=False)
-        self.assertIsNotNone(self.cli('status')['inflight'])
-        self.assertTrue(self.cli('reconcile-cost', '--call-id', 'c' * 32, '--spent-cny', '.5',
-                                '--reference', 'fixture-bill')['reconciled'])
-        self.assertEqual(audit.read_bytes(), before)
-        self.assertEqual(self.cli('status')['spent_cny'], .5)
-        self.assertIsNone(self.cli('status')['inflight'])
+        legacy = self.state / 'memory-ledger.json'
+        legacy.write_text(json.dumps(dict(
+            version=1, day='2026-12-02', spent_cny=.3, jobs=5, last_success=10,
+            last_error='memory_upstream_rate_limit',
+            inflight=dict(id='c' * 32, at=1, reserve_cny=.2))))
+        before = legacy.read_bytes()
+        self.assertIn('result_unknown', self.cli('check')['issues'])
+        status = self.cli('status')
+        self.assertEqual(status['jobs'], 5)
+        self.assertEqual(status['last_error'], 'memory_upstream_rate_limit')
+        self.assertEqual(status['inflight'], dict(id='c' * 32, at=1))
+        self.assertNotIn('spent_cny', status)
+        self.cli('review-call', '--call-id', 'd' * 32, success=False)
+        self.assertTrue(self.cli('review-call', '--call-id', 'c' * 32)['reviewed'])
+        self.assertEqual(legacy.read_bytes(), before)
+        after = self.cli('status')
+        self.assertIsNone(after['inflight'])
+        self.assertIsNone(after['last_error'])
+        self.assertEqual(after['jobs'], 5)
 
     def test_export_is_private_immutable_and_hash_verifiable(self):
         owner = self.owner(); target = self.root / 'export'
@@ -129,14 +130,15 @@ class AdminChecks(unittest.TestCase):
         self.assertEqual(len(documents['documents']['Dialogue']), len(snapshot['archive']['records']))
         self.assertIsNone(documents['next_offset'])
 
-    def test_corrupt_ledger_does_not_reset_accounting(self):
+    def test_corrupt_progress_or_legacy_ledger_does_not_reset_state(self):
         self.cli('init')
-        path = self.state / 'memory-ledger.json'
-        path.write_text('{"version":1,"secret":"fixture-private"}')
-        before = path.read_bytes()
-        result = self.cli('status', success=False)
-        self.assertNotIn('fixture-private', json.dumps(result))
-        self.assertEqual(path.read_bytes(), before)
+        for name in ('memory-ledger.json', 'memory-progress.json'):
+            path = self.state / name
+            path.write_text('{"version":1,"secret":"fixture-private"}')
+            before = path.read_bytes()
+            result = self.cli('status', success=False)
+            self.assertNotIn('fixture-private', json.dumps(result))
+            self.assertEqual(path.read_bytes(), before)
 
 
 if __name__ == '__main__':

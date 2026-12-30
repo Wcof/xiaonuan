@@ -1,8 +1,12 @@
 # Hermes Soul 运行机制
 
-本目录复用项目的 TypeScript 情绪算法，通过 Hermes 原生生命周期接入。私有安装、新宿主下载及新用户人格引导见 [安装手册](../docs/installation.md)；预构建包见 [服务器安装](../docs/server-installation.md)。Python 实现采用标准库；系统需提供 IANA 时区数据。Hermes Soul 当前版本为 `1.6.1`，Hermes 是日常对话、私人记忆和自主活动的主运行时；DSH 是可选编程和日常入口。
+本目录通过 Hermes 原生生命周期接入共享核心。身份与语气、PAD 状态变化、记忆召回与修订、档案和语义校验由 `xiaonuan_core/` 与共享 TypeScript 引擎提供。插件负责核验会话、注册工具、对接发送渠道和原部署的任务调度。私有安装、新宿主下载及新用户人格引导见 [安装手册](../docs/installation.md)；预构建包见 [服务器安装](../docs/server-installation.md)。Python 实现采用标准库；系统需提供 IANA 时区数据。Hermes Soul 当前版本为 `1.6.1`，当前部署由 Hermes 承载日常对话、私人记忆和自主活动；DSH 是可选编程和日常入口。
 
-陪伴工具按 action 公布参数分支，错误回执只含稳定错误码和固定引导；授权原话不能省略“请记住”等授权词。remember／correct 成功只表示保存授权事实，明确不创建提醒或持久周期总结。schedule 成功表示单次跟进已保存为 pending，仍受免打扰、每日限频和有效期约束；queued 不等于送达。需要清空或恢复记录时，由用户独立发送“删除全部记忆”／“恢复记录”；不从否定、引用或组合句截取授权。当前没有周／月／年私人经历语义总结链，每日反思仍是情绪数值统计。
+本插件在 `adapter.json` 声明原生 hooks 方式，与其他[前台适配器](../docs/runtime-adapters.md)共用 v1 回合接口。身份核验、跟进路由和中断清理仍由本插件负责。
+
+新版源码可通过 [独立档案模式](../docs/portable-profile.md) 接入同一份人格、记忆和生活状态。显式设置 `XIAONUAN_HOME` 或原目录已有档案标记时，注册必须取得前台锁，匹配选中入口和身份。授权跟进仍走原宿主，自动总结、自主生活和每日反思交给单独运行的核心后台。下文关于定时器、发送和状态路径的默认值描述未接管的部署。
+
+陪伴工具按 action 公布参数分支，错误回执只含稳定错误码和固定引导；授权原话不能省略“请记住”等授权词。remember／correct 成功只表示保存授权事实，明确不创建提醒或持久周期总结。schedule 成功表示单次跟进已保存为 pending，仍受免打扰、每日限频和有效期约束；queued 不等于送达。需要清空或恢复记录时，由用户独立发送“删除全部记忆”／“恢复记录”；不从否定、引用或组合句截取授权。日／周／月／年语义总结依赖已授权的资料与宿主提供的生成工具，项目本身不配置模型或计费，详见[私人记忆与分层总结](../docs/private-memory.md)。每日反思只统计情绪数值。
 
 安装 CLI 默认同时准备 [扩展清单](../docs/hermes-addons.md) 的基础与账号能力；`--addons none` 只更新 Soul。此变更属于安装流程，既有运行钩子与私人记忆格式不变。
 
@@ -45,9 +49,9 @@ Soul `1.4.0` 支持管理员将官方 API 的可信 `api_server/api/dm` 入口�
 - `state/xiaonuan-soul/soul_logs/reflections/YYYY-MM-DD/`：每用户反思的 JSON 和 Markdown。
 - `state/xiaonuan-soul/health.json`：跟进调度报告，字段版本为 2，包含 `status`（ok／stalled／degraded）、等待／逾期／未决数量、扫描错误及入队计数，只含数值与状态。每 5 分钟至多刷新一次，权限 0600。首次检查可恢复 v1／v2 计数；旧 `last_delivery_at` 只按入队时间读入，新报告使用 `last_queued_at`，不再输出误导性的送达时间。外部探针须使用新字段。
 - `backups/soul-<安装时间>/`：更新前的插件与 systemd 单元副本。
-- `state/xiaonuan-soul/life.json`：管理员一次设定的自主活动许可，默认关闭；保存 world、来源工具、域名／X 账号、预算、精力参数、模型费用和固定外部联系目标。模型不能修改此文件。
+- `state/xiaonuan-soul/life.json`：管理员一次设定的自主活动许可，默认关闭；保存 world、来源工具、域名／X 账号、精力与唤醒参数、有效期和固定外部联系目标，不含模型选择或费用配置。模型不能修改此文件。
 - `state/xiaonuan-soul/coding.json`：管理员配置的专业 CLI 路径、启动目录范围与优先序；不存在时使用当前 Hermes 自身工具。
-- `state/xiaonuan-soul/life/state.json`：来源、活动、日记、自述、对话归档和持久发件箱；生活台只读读取受限投影。`life-admin.py` 提供 `check/status/pause/resume/export/reconcile-cost/reconcile-message/prune`，恢复未决费用或消息前必须人工核对。
+- `state/xiaonuan-soul/life/state.json`：来源、活动、日记、自述、对话归档和持久发件箱；生活台只读读取受限投影。`life-admin.py` 提供 `check/status/pause/resume/export/review-run/reconcile-message/prune`，恢复中断运行或未决消息前必须人工核对。
 
 POSIX 新状态和反思文件权限为 0600，目录为 0700；Windows 依赖私人用户目录 ACL。状态以 UTF-8 原子写入，POSIX flock／Windows msvcrt 文件锁串行化同一用户写入，锁等待最长 30 秒；损坏状态报告错误并保留原文件。轨迹不保存消息、回复、凭证或发送者原始标识。历史轨迹和反思由本机管理员管理，不自动清空用户数据。
 
@@ -80,7 +84,7 @@ POSIX 新状态和反思文件权限为 0600，目录为 0700；Windows 依赖�
 
 `archive.py` 与 `archive_runner.py` 在同一身份状态中维护授权来源、当前事实、basic／health 投影、四时间层及 Topic 生命周期。语义生成、独立复核和语义检索统一通过宿主 `xiaonuan_memory` 辅助任务调用；插件不直连供应商或保存模型凭据。更正、撤销和遗忘按 revision 失效派生结果，旧模型返回不能覆盖新状态。安装保持模型总结关闭。
 
-配置、工具 action、管理员恢复与完整私有导出见 [私人记忆手册](../docs/private-memory.md)。该功能还要求宿主支持 `register_auxiliary_task` 和 `complete(task=...)`，可用 `host-check.py --source /absolute/hermes/source --memory` 静态核对。调用前逐次检查许可和预算；宿主静态形状通过不等于价格、认证、模型语义质量或渠道已验收。
+配置、工具 action、管理员恢复与完整私有导出见 [私人记忆手册](../docs/private-memory.md)。该功能还要求宿主支持 `register_auxiliary_task` 和 `complete(task=...)`，可用 `host-check.py --source /absolute/hermes/source --memory` 静态核对。调用前逐次检查许可与调用间隔；宿主静态形状通过不等于认证、模型语义质量或渠道已验收。
 
 ## 自主生活循环
 
@@ -91,24 +95,11 @@ python3 hermes-integration/life-admin.py init
 python3 hermes-integration/life-admin.py check
 ```
 
-复制 `config/life.example.json` 到该 state 目录后，管理员只填写允许的工具、域名、X 账号、费用、有效期和固定目标；`enabled` 仍需显式改为 `true`。每次 tick 先取得跨进程 runner 锁，再检查世界身份、暂停位、免打扰、精力、预算、价格和单次工具许可。计划只允许 `read/rest`，工具结果按 `observed`、`reported`、`unavailable` 保存来源；搜索摘要不能当作打开网页，缺少 X 引用也不能当作事实。日记和自述只引用实际结果，模型生成的解释仍标为 `interpreted`。
+复制 `config/life.example.json` 到该 state 目录后，管理员只填写允许的工具、域名、X 账号、有效期和固定目标；`enabled` 仍需显式改为 `true`。旧配置文件中的模型与费用字段读取时自动忽略。每次 tick 先取得跨进程 runner 锁，再检查世界身份、暂停位、免打扰、精力、有效期和单次工具许可。计划只允许 `read/rest`，工具结果按 `observed`、`reported`、`unavailable` 保存来源；搜索摘要不能当作打开网页，缺少 X 引用也不能当作事实。日记和自述只引用实际结果，工具生成的解释仍标为 `interpreted`。
 
-模型调用采用宿主 `ctx.llm.complete`，本插件显式传入 life 配置中的 provider／model，必须由管理员在 Hermes 的 `config.yaml` 为本插件开放这两项覆盖权限，并限制到相同的供应商和模型。启用自主生活前，将下面的占位值替换成 life 配置的实际值，合并到已有配置；安装器不会代为修改权限：
+生成调用采用宿主 `ctx.llm.complete`，不覆盖宿主的 provider 或 model，模型选择、配额与计费完全由宿主管理。`life-admin.py check` 只检查本地 life 配置与状态，不证明宿主权限、认证或渠道可用。应另用 `host-check.py --source /absolute/path/to/hermes-agent` 检查宿主源码契约；它同样不调用模型或验证真实送达。
 
-```yaml
-plugins:
-  entries:
-    xiaonuan-soul:
-      llm:
-        allow_provider_override: true
-        allowed_providers: [YOUR_PROVIDER]
-        allow_model_override: true
-        allowed_models: [YOUR_MODEL]
-```
-
-`life-admin.py check` 只检查本地 life 配置与状态，不证明宿主权限、认证或渠道可用。应另用 `host-check.py --source /absolute/path/to/hermes-agent` 检查宿主源码契约；它同样不调用模型或验证真实送达。
-
-官方 Hermes 用量对象可能只有 token 没有 `cost_usd`，无法核算时把 `unknown_cost` 置为真，停止新的后台活动，不把零用量当作免费。宿主明确的 `PluginLlmTrustError` 表示调用供应商前的权限拒绝：本次不计费，清除本次费用未决标记，记录 `host_llm_permission_denied`，保留此前已计费用。管理员修正权限后可在下一次唤醒重试，无需为这次拒绝执行费用核对。普通 `PermissionError`、超时、网络异常和缺失用量仍保留待核对状态；`life-admin.py reconcile-cost` 是人工恢复入口。旧版本已经留下的未决费用不自动清除。
+宿主明确的 `PluginLlmTrustError` 表示调用前的权限拒绝：本次记录 `host_permission_denied` 且不触发持久暂停，管理员修正宿主权限后可在下一次唤醒继续。普通 `PermissionError`、超时、网络异常或进程中断可能已有在途执行，会把 `paused` 置为真并记录 `tool_result_unknown` 或 `interrupted_run_requires_review`；管理员核对后通过 `life-admin.py review-run`（如有中断中的 run）与 `life-admin.py resume` 恢复，不盲目重放未决请求。旧状态遗留的 `unknown_cost: true` 读取时自动转为暂停状态。
 
 对外分享先写入带幂等键的 outbox，再调用官方 `gateway.outbound.send.send_message_tool`；仅新模块路径不存在时兼容旧的 `tools.send_message_tool`。新模块的内部依赖错误或发送异常不会触发另一套发送，宿主的目标授权校验继续生效。目标别名、平台账号、小时／日额度、期限和 worldId 每次复核；正文拒绝媒体指令。只有 `success=true`、非 `partial_success`、非 `skipped` 且有 `message_id` 才记为 `delivered`；异常、普通错误、跳过或部分成功均为 `uncertain`，不会自动重发。账号额度按同平台默认账号共享，需人工用 `reconcile-message` 核对结果。
 

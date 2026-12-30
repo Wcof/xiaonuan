@@ -12,6 +12,11 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from portable import acquire_lock, default_home
 
 
+CORE_FILES = ('__init__.py', '__main__.py', 'analyze.mjs', 'soul.py', 'memory.py', 'archive.py', 'semantic.py',
+              'state.py', 'legacy.py', 'locks.py', 'companion.py', 'life.py', 'outbox.py', 'archive_runner.py',
+              'identity.mjs', 'profile.py', 'turns.py', 'growth.py', 'runtime.py', 'worker.py')
+
+
 def write_file(path, text):
     fd, temporary = tempfile.mkstemp(dir=path.parent, prefix='.soul-')
     try:
@@ -40,14 +45,14 @@ def install(home, units, node, service_mode='auto'):
         raise RuntimeError('IANA timezones unavailable; install tzdata in the Hermes Python environment') from None
     source = Path(__file__).resolve().parents[1]
     dist = source / 'mcp-server/dist'
-    required = ['emotion/pad_calculator.js', 'emotion/emotion_classifier.js',
-                'emotion/cognitive_distortion.js', 'processing/intent_classifier.js',
-                'processing/rule_engine.js']
-    if not all((dist / 'empathic_gateway' / name).is_file() for name in required):
-        raise RuntimeError('Build the engine first: cd mcp-server && npm ci && npm run build')
+    if (not (dist / 'core.js').is_file() or not (dist / 'persona.js').is_file()
+            or not all((source / 'xiaonuan_core' / name).is_file() for name in CORE_FILES)):
+        raise RuntimeError('Build the engine first: cd mcp-server && npm ci && npm run build:core')
     if not node or not Path(node).is_file() or not os.access(node, os.X_OK):
         raise RuntimeError('Node.js executable not found')
-    # Resolve and validate the shared source before creating backups or a runtime.
+    # Load the actual dependency graph before creating backups or a runtime.
+    subprocess.run([node, str(source / 'xiaonuan_core/analyze.mjs')], input='{"text":"check"}',
+                   text=True, capture_output=True, encoding='utf-8', timeout=8, check=True)
     result = subprocess.run([node, str(dist / 'persona.js')], text=True,
                             capture_output=True, encoding='utf-8', timeout=8, check=True)
     persona = json.loads(result.stdout)
@@ -74,11 +79,15 @@ def install(home, units, node, service_mode='auto'):
                 else:
                     shutil.copy2(target, dest)
             print('Backup:', backup)
+        core = runtime / 'xiaonuan_core'
+        core.mkdir(parents=True, mode=0o700)
+        for name in CORE_FILES:
+            shutil.copy2(source / 'xiaonuan_core' / name, core / name)
         integration = runtime / 'hermes-integration'
         integration.mkdir(parents=True, exist_ok=True, mode=0o700)
-        for name in ['__init__.py', 'companion.py', 'memory.py', 'life.py', 'outbox.py', 'life-admin.py',
+        for name in ['__init__.py', 'adapter.json', 'companion.py', 'life.py', 'outbox.py', 'life-admin.py',
                      'host-check.py', 'analyze.mjs', 'maintenance.py', 'identity_binding.py', 'identity-admin.py',
-                     'portable.py', 'coding.py', 'archive.py', 'archive_runner.py', 'semantic.py', 'memory-admin.py']:
+                     'portable.py', 'coding.py', 'archive_runner.py', 'memory-admin.py']:
             shutil.copy2(source / 'hermes-integration' / name, integration / name)
         shutil.copytree(dist, runtime / 'mcp-server/dist', dirs_exist_ok=True)
         (runtime / 'mcp-server/package.json').write_text('{"type":"module"}\n')

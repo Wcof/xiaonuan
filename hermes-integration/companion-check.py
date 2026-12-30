@@ -4,6 +4,7 @@ from contextvars import ContextVar
 from datetime import datetime, timedelta
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -15,6 +16,8 @@ import types
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
+# Synthetic deployment tests must never attach an operator's real profile.
+os.environ.pop('XIAONUAN_HOME', None)
 root = Path(__file__).resolve().parents[1]
 configured = json.loads(subprocess.run([shutil.which('node'), str(root / 'mcp-server/dist/persona.js')],
                                        text=True, capture_output=True, check=True).stdout)
@@ -493,7 +496,7 @@ with tempfile.TemporaryDirectory(prefix='companion-', dir=scratch) as temp:
     # Negative trajectories across weeks must not erode the persona.
     for day in range(1, 31):
         m.daily_reflect_all(time.time() + day * 86400)
-        assert m._effective_traits(m._read(path)) == m._traits()
+        assert m._soul.effective_traits(m._read(path), m._traits()) == m._traits()
     for log in (m.STATE / 'soul_logs').rglob('*'):
         if log.is_file(): assert '面试' not in log.read_text() and 'host-owned-route' not in log.read_text()
     assert path.stat().st_mode & 0o777 == 0o600

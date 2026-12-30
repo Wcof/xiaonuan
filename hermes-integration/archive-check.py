@@ -93,8 +93,7 @@ with tempfile.TemporaryDirectory(prefix='archive-', dir=SCRATCH) as temp:
     runtime.pre_llm_call(user_message='请记住，我偏好先给结论再给步骤。', **session)
     runtime.companion.perform(dict(action='remember', key='表达方式', kind='preference',
         evidence='请记住，我偏好先给结论再给步骤。'), session['session_id'])
-    config = dict(runtime._archive_runner.DEFAULTS, enabled=True, provider='fixture', model='fixture-model',
-                  input_cny_per_million=1, output_cny_per_million=2, daily_budget_cny=1,
+    config = dict(runtime._archive_runner.DEFAULTS, enabled=True,
                   min_call_interval_seconds=0, expires_at=4000000000)
     (runtime.STATE / 'memory.json').write_text(json.dumps(config))
     class SearchHost:
@@ -102,28 +101,29 @@ with tempfile.TemporaryDirectory(prefix='archive-', dir=SCRATCH) as temp:
         def register_auxiliary_task(self, key, **kwargs): assert key == 'xiaonuan_memory'
         def complete(self, messages, **kwargs):
             self.calls += 1
+            if self.mode == 'unknown':
+                raise TimeoutError('tool outcome unknown')
             data = json.loads(messages[-1]['content'].split(chr(10), 1)[1])
             ref, row = next(iter(data['sources'].items()))
             result = dict(matches=[dict(ref=ref if self.mode != 'forged' else 'unknown-ref',
                            quote=row['text'], reason='回应顺序偏好与查询相关。', score=.9)])
-            usage = SimpleNamespace(input_tokens=100, output_tokens=50) if self.mode != 'unknown' else None
-            return SimpleNamespace(text=json.dumps(result), usage=usage, provider='fixture', model='fixture-model')
+            return SimpleNamespace(text=json.dumps(result))
     host = SearchHost(); runtime.memory_archive.register(host)
     result = runtime.companion.perform(dict(action='semantic_search', query='希望怎样组织回答？'), session['session_id'])
     assert result['method'] == 'model_semantic_current_facts' and result['matches'][0]['key'] == '表达方式'
-    assert runtime.memory_archive.status()['spent_cny'] > 0
+    assert 'spent_cny' not in runtime.memory_archive.status()
     host.mode = 'forged'
     result = json.loads(runtime.companion.handle(dict(action='semantic_search', query='表达方式'), session['session_id']))
     assert not result['ok']
-    assert runtime.memory_archive.status()['inflight'] is None, 'Rejected content still has known charges'
+    assert runtime.memory_archive.status()['inflight'] is None, 'Rejected content finished its tool call'
     host.mode = 'unknown'
     result = json.loads(runtime.companion.handle(dict(action='semantic_search', query='表达方式'), session['session_id']))
-    assert result['error'] == 'MEMORY_COST_UNKNOWN'
+    assert not result['ok'] and runtime.memory_archive.status()['inflight'] is not None
     calls = host.calls
     result = json.loads(runtime.companion.handle(dict(action='semantic_search', query='表达方式'), session['session_id']))
-    assert result['error'] == 'MEMORY_COST_UNKNOWN' and calls == host.calls
+    assert result['error'] == 'MEMORY_RESULT_UNKNOWN' and calls == host.calls
     assert runtime.companion.perform(dict(action='list'), session['session_id'])['memories']
-    print('PASS semantic retrieval protocol, citation rejection, charging and unknown-cost suspension')
+    print('PASS semantic retrieval protocol, citation rejection and unresolved-call suspension')
     runtime.on_session_end(**session); session['turn_id'] = 'preference'
     runtime.pre_llm_call(user_message='以后我难过时先听我说。', **session)
     runtime.companion.perform(dict(action='preference', need='listen', evidence='以后我难过时先听我说。'), session['session_id'])

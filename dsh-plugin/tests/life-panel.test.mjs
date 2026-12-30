@@ -11,7 +11,7 @@ import { queryLife } from '../lib/life-client.js';
 const scratch = fileURLToPath(new URL('../../.tmp/soul-regression/', import.meta.url));
 const makeState = () => ({
   version: 1, world_id: 'companion', paused: false, active: null, wake_at: 1000, energy: .8,
-  spent_cny: .05, unknown_cost: false, last_error: null, updated_at: 1000,
+  last_error: null, updated_at: 1000,
   activities: [], diaries: [], self_versions: [], dialogue: [],
   sources: Array.from({ length: 25 }, (_, i) => ({ ref: `source-${i}`, source_kind: 'observed', text: `天文 ${i}`, origin: 'web_search', status: 'search_results', at: 1000, refs: [] })),
   outbox: [{ id: 'message-1', target: 'PRIVATE_TARGET', account: 'PRIVATE_ACCOUNT', text: 'PRIVATE_MESSAGE', status: 'uncertain', created_at: 1000, refs: [] }],
@@ -22,7 +22,7 @@ async function fixture(fn) {
   try {
     await mkdir(join(dir, 'life'));
     await writeFile(join(dir, 'life/state.json'), JSON.stringify(makeState()));
-    await writeFile(join(dir, 'life.json'), JSON.stringify({ world_id: 'companion', enabled: true, daily_budget_cny: 10, targets: { secret: 'PRIVATE_TARGET' } }));
+    await writeFile(join(dir, 'life.json'), JSON.stringify({ world_id: 'companion', enabled: true, targets: { secret: 'PRIVATE_TARGET' } }));
     await fn({ stateRoot: dir, worldId: 'companion' });
   } finally { await rm(dir, { recursive: true, force: true }); }
 }
@@ -31,7 +31,16 @@ test('bounded read-only life projections, pagination, references, errors and pri
   const overview = await snapshot(config, new URLSearchParams(), 1121);
   assert.equal(overview.overview.stale, true);
   assert.equal(overview.overview.counts.sources, 25);
+  assert.equal('spentCny' in overview.overview, false);
+  assert.equal('budgetCny' in overview.overview, false);
+  assert.equal('unknownCost' in overview.overview, false);
   assert.equal(JSON.stringify(overview).includes('PRIVATE'), false);
+  await writeFile(join(config.stateRoot, 'life/state.json'), JSON.stringify({ ...makeState(), spent_cny: 1.2, unknown_cost: true }));
+  const legacyOverview = (await snapshot(config, new URLSearchParams(), 1121)).overview;
+  assert.equal(legacyOverview.paused, true);
+  assert.equal(legacyOverview.lastError, 'tool_result_unknown');
+  assert.equal('spentCny' in legacyOverview, false);
+  await writeFile(join(config.stateRoot, 'life/state.json'), JSON.stringify(makeState()));
   const page = await snapshot(config, new URLSearchParams({ section: 'sources', offset: '20' }));
   assert.equal(page.items.length, 5); assert.equal(page.total, 25);
   const found = await snapshot(config, new URLSearchParams({ section: 'sources', ref: 'source-7' }));

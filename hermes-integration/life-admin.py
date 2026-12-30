@@ -31,8 +31,8 @@ def main():
     sub.add_parser('pause')
     sub.add_parser('resume')
     export = sub.add_parser('export'); export.add_argument('destination', type=Path)
-    recover = sub.add_parser('reconcile-cost'); recover.add_argument('--spent-cny', required=True, type=float)
-    recover.add_argument('--note', required=True, help='Operator accounting reference, without credentials')
+    recover = sub.add_parser('review-run')
+    recover.add_argument('--run-id', required=True)
     message = sub.add_parser('reconcile-message'); message.add_argument('id'); message.add_argument('--result', required=True, choices=['delivered', 'failed'])
     message.add_argument('--message-id')
     prune = sub.add_parser('prune'); prune.add_argument('--before', required=True, help='ISO timestamp with UTC offset')
@@ -40,15 +40,14 @@ def main():
     args = parser.parse_args(); life = module.Life({'STATE': args.state})
     if args.command == 'init':
         exclusive_json(args.state / 'life.json', module.DEFAULTS)
-        print('Created disabled life.json; configure provider/model prices and explicit scopes before enabling.'); return
+        print('Created disabled life.json; configure explicit scopes and expiry before enabling.'); return
     if args.command == 'check':
         c = life.config(); s = life.store.read()
         issues = []
         if not c['enabled']: issues.append('disabled')
-        if f"{c['provider']}/{c['model']}" not in c['prices']: issues.append('pricing_required')
-        if any(t not in c['tool_costs'] for t in c['tools']): issues.append('tool_pricing_required')
+        if c['expires_at'] is None or c['expires_at'] <= time.time(): issues.append('expiry_required')
+        if s['paused'] or s['active']: issues.append('review_required')
         if s['world_id'] not in {None, c['world_id']}: issues.append('world_changed')
-        if s['unknown_cost']: issues.append('cost_unknown')
         print(json.dumps(dict(valid=True, ready=not issues, issues=issues), ensure_ascii=False)); return
     if args.command == 'status': print(json.dumps(life.status(), ensure_ascii=False, indent=2)); return
     if args.command == 'export':
@@ -62,16 +61,15 @@ def main():
     try:
         with life.store.edit() as s:
             if args.command == 'resume':
-                if s['active'] or s['unknown_cost']: raise ValueError('reconcile_interrupted_run_or_cost_first')
+                if s['active']: raise ValueError('review_interrupted_run_first')
                 s.update(paused=False, wake_at=time.time(), last_error=None)
-            elif args.command == 'reconcile-cost':
-                module.finite(args.spent_cny, 0, 1000000); module.bounded_text(args.note, 200)
-                life._renew(s, life.config(), time.time())
+            elif args.command == 'review-run':
                 run = s['active']
-                s['activities'].append(dict(id=run['id'] if run else 'accounting-' + str(time.time_ns()),
-                                            kind='reconciliation', status='reviewed', started_at=time.time(), ended_at=time.time(),
-                                            plan=args.note, refs=[]))
-                s.update(spent_cny=args.spent_cny, unknown_cost=False, active=None, paused=True, last_error=None)
+                if not run or run['id'] != args.run_id: raise ValueError('run_mismatch')
+                s['activities'].append(dict(id=run['id'], kind=run['kind'] if 'kind' in run else 'activity',
+                                            status='interrupted', started_at=run['started_at'], ended_at=time.time(),
+                                            plan='', refs=[]))
+                s.update(active=None, paused=True, last_error=None)
             elif args.command == 'reconcile-message':
                 row = next(v for v in s['outbox'] if v['id'] == args.id)
                 if row['status'] not in {'uncertain', 'dispatching'}: raise ValueError('message_not_unresolved')

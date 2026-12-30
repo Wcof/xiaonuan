@@ -14,10 +14,13 @@ WORK=$REPO/.tmp/persona-work/xiaonuan
 RD=$WORK/r$N
 PY="python3 -I"
 
-# Production call settings (do not change without updating README/CHANGELOG)
-BASE_URL=https://token.sensenova.cn/v1
-MODEL=sensenova-6.8-flash-lite
-CONCURRENCY=2   # SenseNova rate limit
+# Production call settings (do not change defaults without updating README/CHANGELOG)
+# PERSONA_BASE_URL / PERSONA_MODEL / PERSONA_CONCURRENCY override them for non-production eval runs;
+# results from overridden runs do NOT represent production SenseNova.
+BASE_URL=${PERSONA_BASE_URL:-https://token.sensenova.cn/v1}
+MODEL=${PERSONA_MODEL:-sensenova-6.8-flash-lite}
+CONCURRENCY=${PERSONA_CONCURRENCY:-2}   # SenseNova rate limit
+echo "Eval backend: $BASE_URL model=$MODEL concurrency=$CONCURRENCY"
 
 : "${PERSONA_API_KEY:?set PERSONA_API_KEY}"
 mkdir -p "$RD"

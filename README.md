@@ -1,15 +1,47 @@
 # 李小暖（XiaoNuan）
 
-小暖人格与情绪交互工程，包含规则文档、MCP 服务、Hermes 原生 Soul 插件和 DeepSeek Harness（DSH）插件。`mcp-server/` 是本项目的实现子模块。
+小暖的人格、情绪和记忆规则独立于执行工具。项目本身不提供模型或计费，模型由 Hermes、Alma、Codex、Claude 等执行工具提供。更换工具时，身份、固定人格和记忆规则保持一致，能调用哪些工具、能否访问私人状态取决于具体接入和授权。
+
+## 独立运行核心
+
+在仓库根目录运行以下命令，需要 Node.js 18+ 和 Python 3.9+。已有依赖时可跳过第一行。使用自己的配置前请先确认人格来源，新用户可在构建后执行 `node init-persona.mjs`。
+
+```bash
+npm --prefix mcp-server ci
+npm --prefix mcp-server run build:core
+printf '%s\n' '{"text":"请分析这个错误，每次都必须重新下载"}' | python3 -m xiaonuan_core
+```
+
+入口只接受一条包含 `text` 的 UTF-8 JSON。它从基准状态生成 `system_prompt`、`xiaonuan_soul_context`、`response_need` 和 `intervention`，供调用方组合当前消息和模型请求。它不会生成聊天回复、读取宿主状态、写记忆、发消息或启动定时器。输出含配置的 AI 人格，不含 `master`。调用方不能借输入指定用户、修改人格或声明授权。
+
+`npm --prefix mcp-server run test:core` 在临时目录独立编译并验证。TypeScript 源和构建产物沿用 `mcp-server/` 目录，核心运行无需 MCP 服务或 SDK。当前仅接通下文列出的入口，独立预览不代表 Alma、Codex 或 Claude 已有完整的原生陪伴插件。
+
+## 换工具，保留同一份小暖档案
+
+已有 Hermes 私人档案可以离线接管。前台在 Hermes 原生插件、Alma、Codex CLI 和 Claude Code 本地终端之间切换时，继续使用原人格、互动次数、情绪、记忆修订、回应偏好、日记和自述。旧档案必须先核实唯一身份，不能用新建命令替代接管。
+
+- [接管、切换与后台运行](docs/portable-profile.md) 提供完整命令。三个 CLI 通过本项目的交互终端接入，不会自动接管桌面应用或现有会话。
+- [运行工具适配器 v1](docs/runtime-adapters.md) 说明如何检查、切换和接入新工具。普通命令行工具可以只添加一份声明，复杂协议由外部转接程序处理。
+- 一个档案同时只允许一个前台和一个独立后台。后台保留暂停状态、进行中任务和唤醒时间。启用自主阅读或语义总结需要管理员配置有效许可和工具驱动。切换不会授权新工具发消息。
+- 新版源码提供此模式。已有 NAS 和历史安装包需要分别更新，现有数据不会自动迁移。下文的 Hermes 安装、定时任务和渠道操作按未接管模式说明。
+
+已经接管个人档案后，可在关闭旧前台后运行以下命令。替换 codex 为 alma 或 claude 即可使用其他本地工具。Hermes 选中后从宿主启动原生插件。
+
+```bash
+python3 -m xiaonuan_adapters list
+python3 -m xiaonuan_adapters check codex
+python3 -m xiaonuan_adapters switch "$XIAONUAN_HOME" codex
+python3 -m xiaonuan_adapters chat "$XIAONUAN_HOME" codex
+```
 
 ## 安装入口
 
-执行宿主为 Hermes。安装按 [安装与首次初始化手册](docs/installation.md) 分为两条路径：
+如需使用当前 Hermes 陪伴插件，安装按 [安装与首次初始化手册](docs/installation.md) 分为两条路径：
 
 - 自己的私有安装：沿用小暖人格与原 Hermes home；已有宿主直接安装原生插件，缺少宿主时先从官方安装，再接入。
 - 其他使用者：在独立、无私人数据的代码目录运行 `node init-persona.mjs`，创建自己的名字、性格、相处方式与称呼，再安装到自己的 Hermes。向导保存 `config/persona.local.json`，不覆盖维护者配置或导入旧记忆。
 
-Hermes 是主运行时，负责日常对话、私人记忆、能力执行和自主活动。专业编程可交给同机 Codex CLI、Claude Code、DeepSeek Harness CLI 或 Kimi CLI；通过 `xiaonuan_coding` 准备参数，由 Hermes 原生终端执行和管理进程。未启动且没有可用 CLI 时由当前 Hermes 工具兜底。配置与边界见 [专业编程 CLI](docs/coding-cli.md)。
+当前完整陪伴部署以 Hermes 为主运行时，负责日常对话、私人记忆、能力执行和自主活动。专业编程可交给同机 Codex CLI、Claude Code、DeepSeek Harness CLI 或 Kimi CLI；通过 `xiaonuan_coding` 准备参数，由 Hermes 原生终端执行和管理进程。未启动且没有可用 CLI 时由当前 Hermes 工具兜底。配置与边界见 [专业编程 CLI](docs/coding-cli.md)。
 
 DeepSeek Harness Desktop 提供“小暖 · Hermes 日常”和“小暖 · DSH 编程”两个预设：前者将当前文本交给 Hermes，后者使用 DSH 模型和编程工具。用户明确选择执行入口，不按关键词切换预设；DSH 不创建第二套私人记忆或自主循环。Hermes 安装无需同时安装 DSH。
 
@@ -21,6 +53,11 @@ DeepSeek Harness Desktop 提供“小暖 · Hermes 日常”和“小暖 · DSH 
 
 | 入口 | 用途 |
 | --- | --- |
+| `xiaonuan_core/` | 人格与情绪、档案事务、记忆与来源、独立反思、生活和语义总结 |
+| `xiaonuan_adapters/` | 前台声明、统一终端、命令校验、标准输入输出协议 |
+| `alma_integration/` | 兼容原有 Alma 启动命令 |
+| `drivers/https_reader.py` | 可选的限定公开 HTTPS 文本网址读取器（不含模型接口） |
+| `mcp-server/src/core.ts` | 共享的意图、情绪、回应需求、风险与干预判断 |
 | `src/` | 7 份原始规则文档，运行代码读取，不在修复中改写 |
 | `config/` | 人格包、MCP 与 Hermes 共用的人格配置，以及人格包行为配置 |
 | `install.py --persona` | 生成人格 Markdown 包及 Cursor、Windsurf 规则文件 |
@@ -28,7 +65,7 @@ DeepSeek Harness Desktop 提供“小暖 · Hermes 日常”和“小暖 · DSH 
 | `install.py --hermes` | 安装小暖插件及完整扩展清单 |
 | `node init-persona.mjs` | 从中性模板交互创建其他使用者的本地人格 |
 | `mcp-server/dist/index.js` | 客户端通过标准输入／输出启动的 MCP 服务 |
-| `hermes-integration/` | PAD 上下文、来源记忆、受限自主活动、日记、自述、授权联系和每日维护 |
+| `hermes-integration/` | 宿主钩子、身份核验、渠道发送、工具与旧部署调度适配 |
 | `dsh-plugin/` | Hermes 日常渠道、DSH 编程预设、连接／任务面板和本机只读生活台 |
 
 规则文档是设计输入；实际启用的能力以调用入口为准。Hermes 通过原生插件接入情绪引擎，仅安装 Markdown 记忆技能不能自动启用这套流程。
@@ -43,7 +80,7 @@ npm ci
 npm test
 ```
 
-`npm test` 包括 TypeScript 构建、情绪案例、MCP 路径与隐私、7／4／12 时间层与 Topic 读写闭环、生命周期、每日反思、跨会话陪伴场景、安装与维护入口检查，以及扩展安装器的重复执行、归档与失败保护检查；另含 Hermes 结构化资料、四层语义协议、Topic 复盘、费用恢复及私有导出。测试数据统一隔离在 `.tmp/soul-regression/`。
+`npm test` 包括 TypeScript 构建、情绪案例、MCP 路径与隐私、7／4／12 时间层与 Topic 读写闭环、生命周期、每日反思、跨会话陪伴场景、安装与维护入口检查，以及扩展安装器的重复执行、归档与失败保护检查；另含 Hermes 结构化资料、四层语义协议、Topic 复盘、未决调用恢复及私有导出。测试数据统一隔离在 `.tmp/soul-regression/`。
 
 ## DeepSeek Harness 插件
 
@@ -90,9 +127,9 @@ Hermes 模型可通过 `xiaonuan_companion` 工具保存用户明确要求记住
 
 工具按 action 声明必填与可用字段，`evidence` 必须逐字保留本轮授权词。保存事实的回执明确 `scheduled=false`、`period_summary_saved=false`；只有 `schedule` 成功持久化才返回 `pending` 跟进回执，也不保证准点或实际送达。清空与恢复记录分别使用独立整句“删除全部记忆”和“恢复记录”；工具会给出准确命令和脱敏错误码。`summary` 为 `not_generated` 时不能声称已有周期产物。
 
-Hermes 授权资料提供 Dialogue／Events／Facts／Open Loops 四区、basic／health 资料投影和带版本的来源查询。日、ISO 周、自然月、自然年语义总结逐层消费下层资料，另有 Topic 的激活、归档复盘与重开；更正或遗忘会使派生结果立即失效。模型生成后还须通过程序来源校验和单独模型复核。安装默认关闭模型总结，管理员须配置宿主 `xiaonuan_memory` 辅助任务、许可、价格、预算和有效期；费用未决会暂停新的模型调用。语义检索、状态核对、恢复与私有导出见 [私人记忆与分层总结](docs/private-memory.md)。
+Hermes 授权资料提供 Dialogue／Events／Facts／Open Loops 四区、basic／health 资料投影和带版本的来源查询。日、ISO 周、自然月、自然年语义总结逐层消费下层资料，另有 Topic 的激活、归档复盘与重开；更正或遗忘会使派生结果立即失效。工具生成后还须通过程序来源校验和单独复核。安装默认关闭后台总结，管理员须配置宿主 `xiaonuan_memory` 辅助任务、批次与间隔限制及有效期；调用结果不明会暂停新的生成调用。语义检索、状态核对、恢复与私有导出见 [私人记忆与分层总结](docs/private-memory.md)。
 
-主动跟进是用户授权的单次联系，默认北京时间 22:00 至 08:00 免打扰，每人每天最多一次。自主生活循环另外使用 Hermes 的 `ctx.llm.complete` 和只读工具，在 `config/life.example.json` 的管理员范围内运行；默认关闭，必须填写 provider／model 价格、工具费用、来源范围和有效期，并按 [运行机制](hermes-integration/README.md) 配置宿主对这两个模型参数的覆盖许可。宿主明确的调用前权限拒绝不会产生未知费用；超时和用量不明仍暂停后台活动，普通对话继续。对外分享必须配置固定目标，兼容官方新旧发送模块；结果不明不重发。详细状态、恢复和隐私边界见运行机制。
+主动跟进是用户授权的单次联系，默认北京时间 22:00 至 08:00 免打扰，每人每天最多一次。自主生活循环另外使用 Hermes 的 `ctx.llm.complete` 和只读工具，在 `config/life.example.json` 的管理员范围内运行；默认关闭，必须填写来源范围和有效期，模型与计费由宿主自身管理。宿主明确的调用前权限拒绝不会触发暂停；超时和结果不明会暂停后台活动，普通对话继续。对外分享必须配置固定目标，兼容官方新旧发送模块；结果不明不重发。详细状态、恢复和隐私边界见运行机制。
 
 ## MCP 与人格包
 
@@ -121,7 +158,7 @@ MCP 的诊断日志不记录原始输入、下游回复或最终回复；新增�
 - `hermes-integration/README.md`：Soul 参数、状态路径、定时器与停用方法。
 - [安装与首次初始化](docs/installation.md)：私有安装、宿主缺失时的官方安装、新用户人格引导与数据隔离。
 - [Hermes 扩展清单与初始化](docs/hermes-addons.md)：23 项默认 skills、一次安装指令、浏览器／文档、多供应商邮箱、账号授权、重复安装与调研依据。
-- [私人记忆与分层总结](docs/private-memory.md)：来源、资料投影、自然周期、Topic、模型任务、预算恢复和私有导出。
+- [私人记忆与分层总结](docs/private-memory.md)：来源、资料投影、自然周期、Topic、宿主辅助任务、未决调用恢复和私有导出。
 - [2026-12-02 实现与交付记录](docs/xiaonuan-completion-2026-12-02.md)：新记忆入口、实际回归、模型配额阻塞及尚未完成的范围；不代表 205 项全通过。
 - [整体回归测试](docs/xiaonuan-regression-test.md)：205 项结果验收、合成输入、产物位置、隔离探针及需求符合性判定。
 - [2026-12-01 隔离回归报告](docs/xiaonuan-regression-report-2026-12-01.md) 与 [181 项执行台账](docs/xiaonuan-regression-results-2026-12-01.md)：工具返回、记忆文件链、产物内容、边界矩阵及真实宿主待验范围。

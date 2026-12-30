@@ -1,19 +1,6 @@
-import { 
-    GatewayInput, 
-    GatewayOutput, 
-    DownstreamOutput, 
-    UserFacingOutput,
-    PADVector 
-} from '../types.js';
-import { 
-    calculatePADVector, 
-    detectCognitiveDistortions,
-    getEmotionLevel,
-    calculateRewriteIntensity 
-} from '../emotion/index.js';
-import { classifyIntent, IntentType } from './intent_classifier.js';
-import { checkTriggerRules, TriggerResult } from './rule_engine.js';
-import { generateMeta } from './meta_generator.js';
+import type { GatewayInput, GatewayOutput, DownstreamOutput, UserFacingOutput, PADVector } from '../types.js';
+import type { TriggerResult } from './rule_engine.js';
+import { analyzeTurn } from '../../core.js';
 
 export interface ProcessOptions {
     saveMemory?: boolean;
@@ -25,13 +12,7 @@ export function processGateway(
     contextMeta?: GatewayInput['context_meta'],
     options?: ProcessOptions
 ): GatewayOutput {
-    const padVector = calculatePADVector(rawQuery);
-    const intentType = classifyIntent(rawQuery);
-    const cognitiveDistortions = detectCognitiveDistortions(rawQuery);
-    const emotionLevel = getEmotionLevel(padVector.arousal);
-    
-    const triggerResult = checkTriggerRules(padVector, cognitiveDistortions, emotionLevel);
-    const meta = generateMeta(rawQuery, padVector, intentType, triggerResult);
+    const { meta, trigger: triggerResult } = analyzeTurn(rawQuery);
 
     const downstream: DownstreamOutput = {
         raw_query: rawQuery,

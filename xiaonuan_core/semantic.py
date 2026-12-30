@@ -1,6 +1,6 @@
 """Bounded semantic reduction with literal evidence and an independent review.
 
-The injected synchronous ask owns model access, accounting and cancellation.
+The injected synchronous ask owns tool execution and cancellation.
 This module never reads files, opens a connection or executes source text.
 """
 from decimal import Decimal

@@ -17,10 +17,20 @@ export function generateMeta(
     padVector: PADVector,
     intentType: IntentType,
     triggerResult?: TriggerResult
-): GatewayMeta {
+) {
+    return evaluateInput(rawQuery, padVector, intentType, triggerResult).meta;
+}
+
+export function evaluateInput(
+    rawQuery: string,
+    padVector: PADVector,
+    intentType: IntentType,
+    triggerResult?: TriggerResult
+) {
     const emotionLevel = getEmotionLevel(padVector.arousal);
     const riskLevel = getRiskLevel(padVector, emotionLevel);
-    const cognitiveDistortions = detectCognitiveDistortions(rawQuery);
+    // Task wording such as “必须” is not a personal appraisal. PAD safety rules still apply.
+    const cognitiveDistortions = intentType === 'task' ? [] : detectCognitiveDistortions(rawQuery);
 
     if (!triggerResult) {
         triggerResult = checkTriggerRules(padVector, cognitiveDistortions, emotionLevel);
@@ -30,7 +40,7 @@ export function generateMeta(
 
     const confidence = calculateConfidence(padVector, cognitiveDistortions, intentType);
 
-    return {
+    const meta: GatewayMeta = {
         emotion_level: emotionLevel,
         pad_vector: padVector,
         trigger_reason: triggerResult.trigger_reason,
@@ -44,6 +54,7 @@ export function generateMeta(
         master_summary: '',
         persona_tone: ''
     };
+    return { meta, trigger: triggerResult };
 }
 
 function calculateConfidence(

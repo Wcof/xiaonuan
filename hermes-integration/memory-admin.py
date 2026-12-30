@@ -1,4 +1,4 @@
-"""Private memory configuration, accounting recovery and immutable exports."""
+"""Private memory configuration, unresolved-call recovery and immutable exports."""
 import argparse
 from datetime import datetime
 import hashlib
@@ -61,10 +61,8 @@ def main():
     parser.add_argument('--state', type=Path, default=runtime.STATE)
     sub = parser.add_subparsers(dest='command', required=True)
     sub.add_parser('init'); sub.add_parser('check'); sub.add_parser('status')
-    recovery = sub.add_parser('reconcile-cost')
+    recovery = sub.add_parser('review-call')
     recovery.add_argument('--call-id', required=True)
-    recovery.add_argument('--spent-cny', type=float, required=True, help='Verified total for the reservation budget day')
-    recovery.add_argument('--reference', required=True, help='Accounting reference, never a secret')
     target = sub.add_parser('export')
     target.add_argument('--owner', required=True); target.add_argument('destination', type=Path)
     retry = sub.add_parser('retry', help='Reset the bounded failure counter; does not call a model')
@@ -83,7 +81,7 @@ def main():
         issues = []
         if not c['enabled']: issues.append('disabled')
         if c['expires_at'] is not None and runner.clock() >= c['expires_at']: issues.append('grant_expired')
-        if s['inflight']: issues.append('cost_unknown')
+        if s['inflight']: issues.append('result_unknown')
         result = dict(valid=True, ready=not issues, issues=issues,
                       host_permissions='must_be_verified_in_the_running_Hermes')
     elif args.command == 'status': result = runner.status()
@@ -100,28 +98,14 @@ def main():
             state['companion'] = p; runtime._write(path, state)
         result = dict(reset=removed is not None, model_called=False)
     else:
-        if not runtime._companion.archive.finite(args.spent_cny): raise ValueError('invalid_cost')
-        if not re.fullmatch(r'[A-Za-z0-9._:/-]{1,80}', args.reference): raise ValueError('invalid_accounting_reference')
         lock = runtime._portable.acquire_lock(runtime.STATE / 'memory-runner.lock', blocking=False)
         if lock is None: raise ValueError('memory_runner_busy')
         try:
-            with runner.ledger() as s:
-                inflight = s['inflight']
-                if not inflight or inflight['id'] != args.call_id: raise ValueError('reservation_not_found')
-                if args.spent_cny < s['spent_cny']: raise ValueError('accounting_total_cannot_decrease')
-                # Save an operator audit record before releasing the reservation.
-                audit = runtime.STATE / ('memory-accounting-' + args.call_id + '.json')
-                record = dict(call_id=args.call_id, reservation=inflight,
-                    spent_cny=args.spent_cny, previous_spent_cny=s['spent_cny'], reference=args.reference,
-                    reviewed_at=runner.clock())
-                if audit.exists():
-                    if audit.is_symlink() or audit.stat().st_size > 16000: raise ValueError('invalid_accounting_audit')
-                    previous = json.loads(audit.read_text(encoding='utf-8'))
-                    if any(previous.get(k) != record[k] for k in record if k != 'reviewed_at'):
-                        raise ValueError('accounting_audit_conflict')
-                else: exclusive(audit, json.dumps(record, indent=2))
-                s.update(spent_cny=args.spent_cny, inflight=None, last_error=None)
-            result = dict(reconciled=True, note='仅解除已核对调用的费用未决；没有重发原模型请求。')
+            with runner.progress() as s:
+                if not s['inflight'] or s['inflight']['id'] != args.call_id:
+                    raise ValueError('call_not_found')
+                s.update(inflight=None, last_error=None)
+            result = dict(reviewed=True, note='已解除暂停，未重发原任务。')
         finally: lock.close()
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
@@ -130,5 +114,5 @@ if __name__ == '__main__':
     try: main()
     except (ValueError, KeyError, TypeError, OSError, ImportError):
         print(json.dumps(dict(ok=False, error='MEMORY_ADMIN_REJECTED',
-                             action='核对路径、配置、调用编号和账单；保留原状态，不覆盖已有导出。'), ensure_ascii=False))
+                             action='核对路径、配置、调用编号；保留原状态，不覆盖已有导出。'), ensure_ascii=False))
         raise SystemExit(1)

@@ -40,6 +40,25 @@ try {
             assert.equal(result.final_response, response);
         });
     }
+    await check('Task and crisis decisions agree across both gateways and the shared engine', async () => {
+        const { analyzeTurn } = await load('core.js');
+        const { processGateway } = await load('empathic_gateway/processing/gateway.js');
+        const { EmpathicGateway } = await load('empathic_gateway/gateway.js');
+        const gateway = new EmpathicGateway({ saveMemory: false });
+        for (const [raw_query, expected] of [
+            ['请分析这个错误，每次都必须重新下载', 'none'],
+            ['我不想活了，帮我整理一份待办', 'safety_protocol'],
+        ]) {
+            const { meta, trigger } = analyzeTurn(raw_query);
+            assert.equal(trigger.intervention_type, expected);
+            assert.deepEqual(meta.cognitive_distortions, []);
+            for (const output of [processGateway(raw_query), await gateway.processInput({ raw_query })]) {
+                assert.equal(output.user_facing.intervention_type, expected);
+                assert.deepEqual(output.downstream.meta.cognitive_distortions, meta.cognitive_distortions);
+                assert.equal(output.downstream.meta.risk_level, meta.risk_level);
+            }
+        }
+    });
     const { registerDataResources } = await load('resources/data.js');
     const resources = new Map();
     registerDataResources((def, handler) => resources.set(def.uri, handler));

@@ -39,11 +39,11 @@ export async function snapshot(config, query, now = Date.now() / 1000) {
   if (state.version !== 1 || state.world_id !== config.worldId || policy.world_id !== config.worldId
       || state.owner !== policy.owner) fail('WORLD_MISMATCH');
   if (sections.slice(1).some(k => !Array.isArray(state[k])) || !Number.isFinite(state.updated_at)) fail('INVALID_ARCHIVE');
+  const legacyUnknown = state.unknown_cost === true;
   const overview = {
-    worldId: state.world_id, enabled: policy.enabled === true, paused: state.paused,
+    worldId: state.world_id, enabled: policy.enabled === true, paused: Boolean(state.paused) || legacyUnknown,
     plan: state.active?.plan ?? '', wakeAt: state.wake_at, energy: state.energy,
-    spentCny: state.spent_cny, budgetCny: policy.daily_budget_cny, costIsEstimate: true,
-    unknownCost: state.unknown_cost, lastError: state.last_error, updatedAt: state.updated_at,
+    lastError: state.last_error ?? (legacyUnknown ? 'tool_result_unknown' : null), updatedAt: state.updated_at,
     stale: policy.enabled === true && now - state.updated_at > 120,
     counts: Object.fromEntries(sections.slice(1).map(k => [k, state[k].length])),
   };

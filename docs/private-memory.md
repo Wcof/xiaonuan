@@ -14,8 +14,8 @@ Soul 1.6.0 将用户授权事实、来源版本、资料投影、Topic 和周期
 | source／history | 按 ref 查原始证据，或按 key 查版本；旧值不参与当前事实召回 |
 | summary／summaries | 指定周期的真实产物，或已保存产物列表；缺失返回 not_generated |
 | summarize | 推进指定目标及前置依赖，受 max_jobs 限制；目标仍未生成时返回 not_generated |
-| search | 本地有限规则检索，无模型费用 |
-| semantic_search | 模型语义检索当前事实，返回逐字引文和相关原因；需启用总结模型和预算 |
+| search | 本地有限规则检索，不调用生成工具 |
+| semantic_search | 借助宿主辅助任务语义检索当前事实，返回逐字引文和相关原因；需启用后台总结许可 |
 | topics／topic／topic_update | staging、active、archived，支持激活、归档、重开及有来源复盘 |
 | forget／forget_all | 删除对应来源、旧版本和派生产物；清空后暂停记录 |
 
@@ -46,7 +46,7 @@ section／field／value 必须一起传入。value 必须逐字存在于本轮 e
 
 事实写入仍返回 period_summary_saved=false。只有 summary 回读为 ready 且内容合格，才说明对应产物存在。生成期间发生更正、遗忘或暂停，旧 revision 的结果会被丢弃。
 
-Topic 同事项三次且跨度超过两天时升级，也可由用户明确激活。归档原因保留为授权来源，复盘按相同模型与预算规则生成；重开保留前段归档。再次更正该事项时，旧复盘失效。闲置仅标记待核对，不自动外发或认定完成。
+Topic 同事项三次且跨度超过两天时升级，也可由用户明确激活。归档原因保留为授权来源，复盘按相同后台许可与校验规则生成；重开保留前段归档。再次更正该事项时，旧复盘失效。闲置仅标记待核对，不自动外发或认定完成。
 
 Topic 状态修改要求独立直接命令：“激活＜key＞”“归档＜key＞，原因是……”或“重新开启＜key＞”，可在开头加“请”。否定句、引用和疑问不能截取为授权。用户主动 summarize 同样须是直接总结请求，不能从“不要总结”或引用中提取生成授权。
 
@@ -60,9 +60,9 @@ Topic 状态修改要求独立直接命令：“激活＜key＞”“归档＜ke
 
 默认使用该机器的 HERMES_HOME。测试须加 --state /absolute/path/to/isolated/state。init 独占创建 state/xiaonuan-soul/memory.json，已有文件不会覆盖。配置模板为 config/memory.example.json。
 
-启用须设置 provider、model、经核实的输入／输出单价、expires_at，并显式设置 enabled=true。默认每日预算 10 CNY，每批最多 4 个 job，间隔由 interval_seconds 控制。价格单位为 CNY／百万 token；usd_cny 仅换算宿主费用估算，不代表实时汇率。宿主覆盖许可及模型白名单参照 [运行机制](../hermes-integration/README.md) 的 llm 配置；本地 check 不证明宿主权限或认证就绪。
+启用须设置未来的 `expires_at`（Unix 秒），并显式设置 `enabled=true`。项目本身不选择模型也不做费用核算，旧 `memory.json` 中的模型与单价／预算字段在读取时自动忽略。每批最多 `max_jobs`（默认 4）个 job，批次间隔由 `interval_seconds` 控制；本地 `check` 不证明宿主权限或认证就绪。
 
-插件注册原生 `xiaonuan_memory` 辅助任务，生成、单独复核和语义检索均经 `ctx.llm.complete(task="xiaonuan_memory")` 执行。供应商参数由管理员在 Hermes 的 `auxiliary.xiaonuan_memory` 中配置，不修改普通对话的全局模型。例如，经核实支持关闭思考的模型可设置该任务的 `reasoning_effort: none`；不能将此参数套用于不支持的模型。缺少宿主辅助任务接口时调用前拒绝，不绕过宿主直连。
+插件注册原生 `xiaonuan_memory` 辅助任务，生成、单独复核和语义检索均经 `ctx.llm.complete(task="xiaonuan_memory")` 执行。模型、配额与计费由管理员在 Hermes 的 `auxiliary.xiaonuan_memory` 中自行管理，插件不覆盖 `provider` 或 `model`，也不修改普通对话的全局模型。例如，经核实支持关闭思考的模型可在宿主侧设置该任务的 `reasoning_effort: none`；不能将此参数套用于不支持的模型。缺少宿主辅助任务接口时调用前拒绝，不绕过宿主直连。
 
 自定义供应商使用专用密钥变量时，辅助任务也须显式填写与主模型相同的 `key_env` 和 `api_mode`；只复制 provider／model／base_url 不能证明认证一致。下面的值须逐项取自当前主模型配置，`key_env` 填变量名，不复制密钥正文：
 
@@ -82,19 +82,19 @@ auxiliary:
 
 后台按身份顺序处理任务。`max_jobs` 控制每批任务数，`interval_seconds` 控制批次间隔。从 1.6.1 起，`min_call_interval_seconds` 控制相邻记忆模型请求的最短启动间隔，适用于生成、独立复核、内容纠正和语义检索。默认 65 秒，已有配置自动生效。跨进程和重载沿用同一个时间记录。等待期间可以更正或遗忘资料，下一次请求会复查资料修订号。供应商仍可按共享账号或单次输入限制 RPM／TPM。
 
-调用前预留费用，按对应模型的实际 token 用量计费估算；宿主提供更高估算时取较高值。估算不是供应商账单。身份不符、超时、崩溃或用量不明时保留 inflight，暂停新的模型调用；普通对话和事实保存继续。宿主能证明调用前拒绝权限时，释放该次预留。
+调用开始前在 `memory-progress.json` 记录 `inflight`（调用编号与时间戳），返回后清除。超时、崩溃或上游异常导致执行结果不明时保留 `inflight`，暂停新的生成调用（返回 `memory_result_unknown`）；普通对话和事实保存继续。宿主能证明调用前拒绝权限（`PluginLlmTrustError`）时，直接清除该次 `inflight`。旧安装的 `memory-ledger.json` 保留原文件，仅接续其中未决调用与运行计数，不导入金额字段。
 
-上游返回 HTTP 429 且费用未决时，账本保留限流原因和原预留，后续巡检暂停调用。此类失败不消耗内容重试次数。
+上游返回 HTTP 429 时，`memory-progress.json` 保留 `memory_upstream_rate_limit` 原因与当前 `inflight`，后续巡检暂停调用，不消耗内容重试次数。
 
-同一 revision 的同一 job 连续三次已知失败后返回 failed_retry_required，不无限消耗预算。管理员核对原因后可清除指定失败计数，命令本身不调用模型：
+同一 revision 的同一 job 连续三次已知内容失败后返回 `failed_retry_required`，不无限重复请求。管理员核对原因后可清除指定失败计数，命令本身不调用生成工具：
 
     python3 hermes-integration/memory-admin.py retry --owner OWNER_HASH --level day --period 2026-12-02
 
-费用未决时先核对供应商记录，再执行：
+存在未决调用（`inflight` 非空）时先在宿主核对执行状态，再执行：
 
-    python3 hermes-integration/memory-admin.py reconcile-cost --call-id CALL_ID --spent-cny VERIFIED_DAY_TOTAL --reference BILL_REFERENCE
+    python3 hermes-integration/memory-admin.py review-call --call-id CALL_ID
 
-必须匹配准确预留编号。金额为该预留所属预算日已核实的累计数，不能小于原已计金额。命令先保存私有审计再解除预留；中断后同一审计可恢复，冲突审计拒绝覆盖。不要将凭据、账单正文或私人原话放入 reference。
+必须匹配当前未决调用编号。命令仅解除暂停并清除 `inflight`，不会重发原任务。
 
 ## 私有导出
 

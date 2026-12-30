@@ -85,7 +85,7 @@ systemctl --user enable --now xiaonuan-soul-decay.timer xiaonuan-soul-reflection
 
 ## 私人资料与总结模型
 
-安装包包含授权资料、分层语义模块、`memory-admin.py` 和 `config/memory.example.json`。安装不会启用后台模型总结，也不迁入私人来源。启用、自然周期、模型任务、费用恢复和私有导出按 [私人记忆手册](private-memory.md) 执行；不明单价或未确认宿主权限不能用默认零费用替代。
+安装包包含授权资料、分层语义模块、`memory-admin.py` 和 `config/memory.example.json`。安装不会启用后台总结，也不迁入私人来源。项目不提供模型或计费；启用、自然周期、宿主辅助任务、未决调用恢复和私有导出按 [私人记忆手册](private-memory.md) 执行。
 
 ## 服务器验收
 
@@ -95,6 +95,6 @@ systemctl --user enable --now xiaonuan-soul-decay.timer xiaonuan-soul-reflection
 4. 验证缺失工具、错误目录、拒绝审批、中断和进程停止；已启动任务不被其他 CLI 自动重复执行。
 5. 若启用 Desktop，验证日常回复由 Hermes 返回、DSH 编程预设保留原生工具，以及网络断连后可查原任务、不重复提交。
 
-自主生活和外部联系仍默认关闭，启用需要另行填写预算、来源与目标许可；安装体验不要求开启。当前交付通过代码与隔离回归，真实服务器、供应商、CLI 登录及原生 Windows／Linux 运行应以这份验收结果为准。
+自主生活和外部联系仍默认关闭，启用需要另行填写有效期、来源与目标许可，模型与计费由宿主自身管理；安装体验不要求开启。当前交付通过代码与隔离回归，真实服务器、宿主工具、CLI 登录及原生 Windows／Linux 运行应以这份验收结果为准。
 
 同一 Hermes home 的 Soul 更新使用独占事务锁，覆盖备份、运行副本和入口发布；锁等待最多 30 秒。锁文件存在不代表仍有安装进程，正常结束由操作系统释放锁，不要删除正在使用的锁文件。

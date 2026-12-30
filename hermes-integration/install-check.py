@@ -1,6 +1,7 @@
 """Verify deployment in a synthetic Hermes home; never enable or restart services."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -13,6 +14,8 @@ def load(name, path):
     spec.loader.exec_module(module)
     return module
 
+# Synthetic deployment tests must never attach an operator's real profile.
+os.environ.pop('XIAONUAN_HOME', None)
 root = Path(__file__).resolve().parents[1]
 scratch = root / '.tmp/soul-regression'
 scratch.mkdir(parents=True, exist_ok=True)
@@ -85,7 +88,6 @@ with tempfile.TemporaryDirectory(dir=scratch) as temp:
     service = (units / 'xiaonuan-soul-reflection.service').read_text()
     assert json.dumps(sys.executable) in service and ' daily\n' in service
     # Exercise the actual installed maintenance entry point.
-    import os
     env = dict(os.environ, HERMES_HOME=str(home))
     subprocess.run([sys.executable, str(runtime.ROOT / 'hermes-integration/maintenance.py'), 'daily'],
                    env=env, check=True, capture_output=True)
@@ -94,6 +96,8 @@ with tempfile.TemporaryDirectory(dir=scratch) as temp:
     # Exercise a different user's local identity through the actual installer and runtime.
     independent = Path(temp) / 'new-user-source'
     shutil.copytree(root / 'hermes-integration', independent / 'hermes-integration',
+                    ignore=shutil.ignore_patterns('__pycache__'))
+    shutil.copytree(root / 'xiaonuan_core', independent / 'xiaonuan_core',
                     ignore=shutil.ignore_patterns('__pycache__'))
     shutil.copytree(root / 'mcp-server/dist', independent / 'mcp-server/dist')
     shutil.copy2(root / 'mcp-server/package.json', independent / 'mcp-server/package.json')
@@ -108,6 +112,15 @@ with tempfile.TemporaryDirectory(dir=scratch) as temp:
     (independent / 'config/persona.yaml').write_text('private: MUST_NOT_INHERIT')
     new_installer = load('new_user_installer', independent / 'hermes-integration/install.py')
     new_home = Path(temp) / 'new-home'
+    # A partial core build must fail before touching the target home.
+    engine = independent / 'mcp-server/dist/core.js'
+    engine.rename(engine.with_suffix('.missing'))
+    try:
+        new_installer.install(new_home, Path(temp) / 'new-units', shutil.which('node'))
+        raise AssertionError('Missing core accepted')
+    except RuntimeError:
+        assert not new_home.exists()
+    engine.with_suffix('.missing').rename(engine)
     new_installer.install(new_home, Path(temp) / 'new-units', shutil.which('node'))
     new_runtime = load('new_user_plugin', new_home / 'plugins/xiaonuan-soul/__init__.py')._runtime
     assert json.loads((new_runtime.ROOT / 'config/persona.json').read_text()) == new_persona
@@ -118,6 +131,17 @@ with tempfile.TemporaryDirectory(dir=scratch) as temp:
     new_runtime.register(NewContext())
     assert '独立伙伴' in new_sections[0] and '新使用者' not in new_sections[0]
     assert new_sections[0].startswith('你在当前对话中的名字是"独立伙伴"'), 'Identity must use the installed persona, not a hard-coded name'
+    # Same first-turn policy through the installed host and the standalone entry.
+    probe = '请分析这个错误，每次都必须重新下载'
+    preview = subprocess.run([sys.executable, '-m', 'xiaonuan_core'], cwd=new_runtime.ROOT,
+                             input=json.dumps({'text': probe}), check=True, capture_output=True, encoding='utf-8')
+    plan = json.loads(preview.stdout)
+    hosted = hooks['pre_llm_call'](session_id='core-test', turn_id='first', user_message=probe)
+    context = json.loads(hosted['context'].split('\n', 1)[1])
+    del context['companion']
+    assert context == plan['xiaonuan_soul_context']
+    assert '独立伙伴' in plan['system_prompt'] and '新使用者' not in preview.stdout
+    assert 'Hermes' not in plan['system_prompt'] and 'xiaonuan_companion' not in preview.stdout
     for callback in unload: callback()
     portable_home = Path(temp) / 'portable-home'
     unused_units = Path(temp) / 'must-not-create-units'

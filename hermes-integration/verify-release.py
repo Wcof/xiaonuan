@@ -25,8 +25,16 @@ def main():
     persona = subprocess.run([node, str(root / 'mcp-server/dist/persona.js')],
                              capture_output=True, text=True, encoding='utf-8', timeout=10, check=True)
     if not json.loads(persona.stdout).get('ai'): raise ValueError('invalid_persona')
-    for name in ['portable', 'coding', 'archive', 'archive_runner', 'semantic']:
-        path = root / 'hermes-integration' / f'{name}.py'
+    probe = subprocess.run([sys.executable, '-B', '-m', 'xiaonuan_core'], cwd=root,
+                           input='{"text":"check"}', capture_output=True, text=True, encoding='utf-8',
+                           check=True, timeout=15)
+    if 'xiaonuan_soul_context' not in json.loads(probe.stdout):
+        raise ValueError('invalid_core_preview')
+    subprocess.run([sys.executable, '-B', '-m', 'xiaonuan_adapters', 'list'], cwd=root,
+                   capture_output=True, check=True, timeout=10)
+    for name in ['portable', 'coding', 'archive_runner', 'soul', 'memory', 'archive', 'semantic']:
+        folder = 'xiaonuan_core' if name in {'soul', 'memory', 'archive', 'semantic'} else 'hermes-integration'
+        path = root / folder / f'{name}.py'
         spec = importlib.util.spec_from_file_location('verify_' + name, path)
         module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
     print(json.dumps({'ok': True, 'version': manifest['version'], 'files_checked': len(manifest['files']),

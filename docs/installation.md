@@ -1,8 +1,12 @@
 # 安装与首次初始化
 
-本手册分为两条路径：维护者从自己的私有库安装小暖；其他使用者创建属于自己的伙伴。共同的执行宿主为 Hermes Agent，DeepSeek Harness（DSH）是可选入口。
+需要沿用已有小暖、从 Hermes 切换到 Alma、Codex、Claude 或独立运行后台时，请先读[私人档案与执行工具切换](portable-profile.md)。已有档案使用 adopt，init 仅用于全新身份。接管后使用[统一前台与适配器](runtime-adapters.md)选择工具。下文安装到 Hermes 的服务和管理步骤适用于原部署模式。
 
-本项目通过 Hermes 原生插件接入，安装到其插件目录并创建独立运行副本。无需修改 Hermes 核心源码；宿主缺少必要接口时先核对兼容性，不盲目覆盖代码。仅复制人格 Markdown 不能启用记忆工具、生命周期或跟进。
+单独使用小暖核心无需安装 Hermes。源码在根目录运行 `npm --prefix mcp-server ci` 和 `npm --prefix mcp-server run build:core`。包含独立核心的预构建包可跳过构建。确认人格来源或完成新人初始化后，运行 `python3 -m xiaonuan_core` 并通过标准输入传入一条 JSON（例如 `{"text":"你好"}`）后结束输入，即可得到单轮上下文。此入口不调用模型或访问宿主私人状态。
+
+以下步骤适用于选择 Hermes Agent 的部署。维护者从自己的私有库安装小暖，其他使用者创建属于自己的伙伴。DeepSeek Harness（DSH）是可选入口。
+
+这条路径通过 Hermes 原生插件接入，安装到其插件目录并创建独立运行副本。无需修改 Hermes 核心源码；宿主缺少必要接口时先核对兼容性，不盲目覆盖代码。仅复制人格 Markdown 不能启用记忆工具、生命周期或跟进。
 
 安装器支持 Linux／Ubuntu 的 systemd 模式和 macOS／Linux／Windows 的 portable 模式。portable 不创建计划任务，输出维护命令供管理员配置；下面的 systemctl 命令仅适用于 systemd。预构建服务器包、Windows 命令与运行边界见 [服务器安装包说明](server-installation.md)。
 

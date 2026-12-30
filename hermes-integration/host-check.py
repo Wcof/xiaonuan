@@ -39,7 +39,7 @@ def check(root, snapshots=False, coding=False, memory=False):
     checks = {f'{k}.{n}': bool(functions(k, n)) for k, n in required}
     complete = functions('llm', 'complete')
     arguments = {a.arg for n in complete for a in n.args.kwonlyargs + n.args.args}
-    checks['llm.parameters'] = {'messages', 'provider', 'model', 'timeout', 'max_tokens', 'purpose'} <= arguments
+    checks['llm.parameters'] = {'messages', 'timeout', 'purpose'} <= arguments
     if memory:
         checks['memory.auxiliary_task'] = bool(functions('context', 'register_auxiliary_task'))
         checks['memory.llm_task_parameter'] = 'task' in arguments
@@ -54,7 +54,6 @@ def check(root, snapshots=False, coding=False, memory=False):
     checks['send.retains_authorization'] = '_authorize_relay_target(' in texts['send']
     checks['web.parameters'] = all(x in texts['web'] for x in ['char_limit', 'urls', 'limit', 'query'])
     checks['x.filters'] = all(x in texts['x'] for x in ['allowed_x_handles', 'citations', 'degraded'])
-    checks['usage.fields'] = all(x in texts['llm'] for x in ['cost_usd', 'input_tokens', 'output_tokens', 'provider', 'model'])
     if coding:
         path = root / ('terminal_tool.py' if snapshots else 'tools/terminal_tool.py')
         raw = path.read_bytes()

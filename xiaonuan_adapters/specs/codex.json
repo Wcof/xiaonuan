@@ -1,0 +1,5 @@
+{
+  "version": 1, "id": "codex", "transport": "text",
+  "command": ["codex", "exec", "--sandbox", "read-only", "--ephemeral", "--skip-git-repo-check",
+              "--web-search", "disabled", "--no-read-memories", "--no-subagents", "--color", "never"]
+}

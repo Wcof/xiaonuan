@@ -1,0 +1,5 @@
+{
+  "version": 1, "id": "claude", "transport": "text",
+  "command": ["claude", "--print", "--output-format", "text", "--tools", "", "--strict-mcp-config",
+              "--disable-slash-commands", "--no-session-persistence"]
+}

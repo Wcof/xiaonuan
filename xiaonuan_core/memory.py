@@ -5,6 +5,30 @@ import re
 import time
 
 
+NEEDS = {
+    'listen': '先倾听和复述具体感受，不急着分析或给建议。',
+    'comfort': '简短安慰并回应具体处境，不重复万能安慰句。',
+    'advice': '先确认目标，提供少量可选建议，保留用户决定权。',
+    'action': '直接完成任务，情绪回应不得挤占实际结果。',
+    'auto': '结合最近对话理解当前需要；不确定时只问一个简短问题。',
+}
+
+
+def response_context(p, text, recent, intent, response_need=None):
+    need = 'action' if intent == 'task' else p['need']
+    if response_need in NEEDS:
+        need = response_need
+    # Only explicit continuation may borrow topics, and only from the user's latest
+    # prior message. Assistant guesses and older topics must not establish facts.
+    topics = []
+    if re.search(r'(?:那|这)(?:件事|个事|个结果)|(?:上次|刚才|之前)(?:说|聊|提)|后来(?:呢|怎么样)', text):
+        previous = next((r['content'] for r in reversed(recent)
+                         if r['role'] == 'user' and r['content'] != text[-800:]), '')
+        topics = [k for k in p['memories'] if k in previous]
+    memories, _ = recall(p['memories'], text, topics)
+    return need, topics, memories
+
+
 def terms(text):
     text = text.lower()
     return set(re.findall(r'[a-z0-9_]{2,}', text)) | {

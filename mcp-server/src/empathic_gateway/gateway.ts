@@ -1,22 +1,6 @@
-import { 
-    GatewayInput, 
-    GatewayOutput, 
-    GatewayMeta,
-    PADVector,
-    MemoryCandidate,
-    EmotionTrajectory
-} from './types.js';
-import { 
-    calculatePADVector, 
-    detectCognitiveDistortions,
-    getEmotionLevel,
-    getEmotionState,
-    calculateRewriteIntensity,
-    extractMemoryCandidate
-} from './emotion/index.js';
-import { classifyIntent, extractPureTask, extractEmotionContext } from './processing/intent_classifier.js';
-import { checkTriggerRules, TriggerResult } from './processing/rule_engine.js';
-import { generateMeta } from './processing/meta_generator.js';
+import type { GatewayInput, GatewayOutput, GatewayMeta, PADVector, EmotionTrajectory } from './types.js';
+import { analyzeTurn } from '../core.js';
+import { extractMemoryCandidate } from './emotion/memory_weight.js';
 import { rewriteResponse } from './rewriting/index.js';
 import { storageManager } from './storage/index.js';
 
@@ -72,13 +56,8 @@ export class EmpathicGateway {
         const { raw_query, context_meta } = input;
         const userId = context_meta?.user_id || this.config.userId || 'default';
 
-        const padVector = calculatePADVector(raw_query);
-        const intentType = classifyIntent(raw_query);
-        const cognitiveDistortions = detectCognitiveDistortions(raw_query);
-        const emotionLevel = getEmotionLevel(padVector.arousal);
-        
-        const triggerResult = checkTriggerRules(padVector, cognitiveDistortions, emotionLevel);
-        const meta = generateMeta(raw_query, padVector, intentType, triggerResult);
+        const { meta, trigger: triggerResult } = analyzeTurn(raw_query);
+        const { pad_vector: padVector, intent_type: intentType, emotion_level: emotionLevel } = meta;
         meta.persona_tone = this.config.personaTone;
 
         const downstream = {

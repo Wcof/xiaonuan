@@ -1,4 +1,4 @@
-"""Result-level archive scheduling, persistence, accounting and race checks."""
+"""Result-level archive scheduling, persistence, unresolved-call safety and race checks."""
 import copy
 from datetime import datetime
 import importlib.util
@@ -39,8 +39,7 @@ class Host:
                     sections['Facts'].append(copy.deepcopy(claim))
             if self.invalid: sections['Events'][0]['refs'] = ['forged-reference']
             value = dict(sections=sections)
-        return SimpleNamespace(text=json.dumps(value, ensure_ascii=False), provider='fixture', model='fixture',
-                               usage=SimpleNamespace(input_tokens=100, output_tokens=50))
+        return SimpleNamespace(text=json.dumps(value, ensure_ascii=False))
 
 
 class RuntimeChecks(unittest.TestCase):
@@ -53,8 +52,7 @@ class RuntimeChecks(unittest.TestCase):
         self.now = datetime(2027, 1, 3, 12, tzinfo=ZoneInfo('Asia/Shanghai')).timestamp()
         self.r.memory_archive.clock = lambda: self.now
         self.host = Host(); self.r.memory_archive.register(self.host)
-        config = dict(self.r._archive_runner.DEFAULTS, enabled=True, provider='fixture', model='fixture',
-            input_cny_per_million=1., output_cny_per_million=2., daily_budget_cny=10., max_jobs=32,
+        config = dict(self.r._archive_runner.DEFAULTS, enabled=True, max_jobs=32,
             min_call_interval_seconds=0, expires_at=4000000000)
         (self.r.STATE / 'memory.json').write_text(json.dumps(config))
         self.owner = self.r._identity(self.session)
@@ -235,7 +233,7 @@ class RuntimeChecks(unittest.TestCase):
         self.assertEqual(len(calls), 4)
         self.assertTrue(all(b - a >= 65 for a, b in zip(calls, calls[1:])))
 
-    def test_429_with_unknown_cost_preserves_reason_without_consuming_content_retries(self):
+    def test_429_with_unresolved_call_preserves_reason_without_consuming_content_retries(self):
         self.seed()
         class RateLimitError(Exception):
             status_code = 429
@@ -246,7 +244,7 @@ class RuntimeChecks(unittest.TestCase):
             self.r.memory_archive.run_once(self.owner)
         before = self.r.memory_archive.status()
         self.assertIsNotNone(before['inflight'])
-        with self.assertRaisesRegex(ValueError, '^memory_cost_unknown$'):
+        with self.assertRaisesRegex(ValueError, '^memory_result_unknown$'):
             self.r.memory_archive.run_once(self.owner)
         after = self.r.memory_archive.status()
         self.assertEqual(after['last_error'], 'memory_upstream_rate_limit')
@@ -269,31 +267,32 @@ class RuntimeChecks(unittest.TestCase):
         self.assertIsNone(runner.status()['inflight'])
         self.assertFalse(self.read()['archive']['periods'])
 
-    def test_unexpected_model_identity_keeps_cost_unresolved_even_with_zero_estimate(self):
+    def test_legacy_config_and_ledger_carry_over_unresolved_call_without_billing(self):
         self.seed()
-        complete = self.host.complete
-        def mismatched(*args, **kwargs):
-            result = complete(*args, **kwargs)
-            result.model = 'unexpected-model'
-            result.usage.cost_usd = 0
-            return result
-        self.host.complete = mismatched
-        with self.assertRaisesRegex(ValueError, 'memory_cost_unknown'):
+        legacy_cfg = dict(self.r._archive_runner.DEFAULTS, enabled=True, expires_at=4000000000,
+                          provider='legacy-provider', model='legacy-model', max_tokens=2000,
+                          daily_budget_cny=10., usd_cny=7., input_cny_per_million=1., output_cny_per_million=2.)
+        (self.r.STATE / 'memory.json').write_text(json.dumps(legacy_cfg))
+        (self.r.STATE / 'memory-ledger.json').write_text(json.dumps(dict(
+            version=1, day='2026-12-31', spent_cny=.4, jobs=3, last_success=100,
+            last_error='memory_cost_unknown', inflight=dict(id='a' * 32, at=120, reserve_cny=.2))))
+        status = self.r.memory_archive.status()
+        self.assertNotIn('spent_cny', status)
+        self.assertNotIn('daily_budget_cny', status)
+        self.assertEqual(status['inflight'], dict(id='a' * 32, at=120))
+        self.assertEqual(status['last_error'], 'memory_result_unknown')
+        with self.assertRaisesRegex(ValueError, '^memory_result_unknown$'):
             self.r.memory_archive.request(self.owner, 'day', '2026-12-31')
-        self.assertIsNotNone(self.r.memory_archive.status()['inflight'])
+        self.assertEqual(self.host.calls, [])
         self.assertFalse(self.read()['archive']['periods'])
-        calls = len(self.host.calls)
-        with self.assertRaisesRegex(ValueError, 'memory_cost_unknown'):
-            self.r.memory_archive.request(self.owner, 'day', '2026-12-31')
-        self.assertEqual(len(self.host.calls), calls)
 
-    def test_disabled_expired_and_over_budget_requests_do_not_call_models_or_change_facts(self):
+    def test_disabled_and_expired_requests_do_not_call_models_or_change_facts(self):
         self.seed(); before = self.read()
         config_path = self.r.STATE / 'memory.json'
         original = json.loads(config_path.read_text())
         for changes, code in [({'enabled': False}, 'memory_summaries_disabled'),
                               ({'expires_at': self.now - 1}, 'memory_grant_expired'),
-                              ({'daily_budget_cny': .01}, 'memory_daily_budget')]:
+                              ({'expires_at': None}, 'memory_expiry_required')]:
             config_path.write_text(json.dumps(dict(original, **changes)))
             with self.subTest(code=code), self.assertRaisesRegex(ValueError, '^' + code + '$'):
                 self.r.memory_archive.request(self.owner, 'day', '2026-12-31')
@@ -306,7 +305,7 @@ class RuntimeChecks(unittest.TestCase):
         self.host.callback = timeout
         with self.assertRaises(TimeoutError): self.r.memory_archive.request(self.owner, 'day', '2026-12-31')
         self.assertIsNotNone(self.r.memory_archive.status()['inflight'])
-        with self.assertRaisesRegex(ValueError, '^memory_cost_unknown$'):
+        with self.assertRaisesRegex(ValueError, '^memory_result_unknown$'):
             self.r.memory_archive.request(self.owner, 'day', '2026-12-31')
         self.assertEqual(self.host.calls, ['summary'])
         self.assertFalse(self.read()['archive']['periods'])

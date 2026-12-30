@@ -25,7 +25,6 @@ NOW = datetime(2026, 11, 9, 10, tzinfo=ZoneInfo('Asia/Shanghai')).timestamp()
 class Host:
     def __init__(self):
         self.llm = self; self.calls = []; self.tools = []; self.plan_count = 0
-        self.usage = SimpleNamespace(input_tokens=100, output_tokens=50, cost_usd=None)
         self.interceptor = None
     def complete(self, messages, **kwargs):
         self.calls.append((messages, kwargs))
@@ -38,7 +37,7 @@ class Host:
             refs = [v['ref'] for v in data['observations']]
             result = dict(text='我看到了一则天文搜索摘要，还没有打开正文。', refs=refs,
                           self_summary='我喜欢查阅天文资料。', share_target=None)
-        return SimpleNamespace(text=json.dumps(result, ensure_ascii=False), provider='fake', model='model', usage=self.usage)
+        return SimpleNamespace(text=json.dumps(result, ensure_ascii=False))
     def dispatch_tool(self, name, args):
         self.tools.append((name, args))
         return json.dumps(dict(success=True, data={'web': [dict(title='星空', url='https://example.org/sky', description='天文摘要'),
@@ -49,9 +48,7 @@ class Host:
 def fixture(**overrides):
     with tempfile.TemporaryDirectory(prefix='life-', dir=SCRATCH) as folder:
         root = Path(folder); clock = [NOW]; host = Host(); sent = []
-        config = {**mod.DEFAULTS, 'enabled': True, 'provider': 'fake', 'model': 'model',
-                  'prices': {'fake/model': {'input_cny_per_million': 1, 'output_cny_per_million': 2}},
-                  'tool_costs': {'web_search': 0, 'web_extract': 0}, 'domains': ['example.org'], **overrides}
+        config = {**mod.DEFAULTS, 'enabled': True, 'expires_at': NOW + 86400, 'domains': ['example.org'], **overrides}
         mod.atomic(root / 'life.json', config)
         life = mod.Life({'STATE': root, '_persona': lambda: {'ai': {'name': '测试伙伴'}}, 'LOG': logging.getLogger('life-check')},
                         host, lambda: clock[0], lambda target, text: sent.append((target, text)) or {'success': True, 'message_id': 'm1'})
@@ -91,13 +88,13 @@ for error_type in (PluginLlmTrustError, PermissionError, TimeoutError):
             cycle(life)
         state = life.store.read()
         trust_denied = error_type is PluginLlmTrustError
-        assert state['unknown_cost'] is not trust_denied, 'Only a host trust denial is known to be unbilled'
-        assert state['spent_cny'] == 0 and not host.tools
-        assert state['last_error'] == ('host_llm_permission_denied' if trust_denied else error_type.__name__)
+        assert state['paused'] is not trust_denied, 'Only a host trust denial is known not to have invoked a tool'
+        assert 'spent_cny' not in state and 'unknown_cost' not in state and not host.tools
+        assert state['last_error'] == ('host_permission_denied' if trust_denied else 'tool_result_unknown')
         assert 'PRIVATE_DENIAL_DETAILS' not in (life.store.root / 'state.json').read_text()
         host.complete = original; clock[0] += config['wake_interval'] + 1
         cycle(life)
-        assert bool(host.tools) is trust_denied, 'Fixing host permissions needs no false billing reconciliation'
+        assert bool(host.tools) is trust_denied, 'Fixing host permissions needs no manual run recovery'
 
 with fixture() as (life, host, config, clock, _):
     def deny_after_plan(*_):
@@ -106,8 +103,8 @@ with fixture() as (life, host, config, clock, _):
     with patch.dict('sys.modules', {'agent': ModuleType('agent'), 'agent.plugin_llm': official}):
         cycle(life)
     state = life.store.read()
-    assert state['spent_cny'] > 0 and not state['unknown_cost'], 'A later denial must preserve earlier billed usage'
-    assert state['last_error'] == 'host_llm_permission_denied'
+    assert len(state['sources']) == 1 and not state['paused'], 'A later denial preserves recorded observations without pausing'
+    assert state['last_error'] == 'host_permission_denied'
 
 # Use the actual import boundary, never a real platform sender. The old module is
 # used only when the new path itself is absent, not when its dependencies fail.
@@ -148,7 +145,7 @@ with fixture(archive_dialogue=True) as (life, host, config, clock, sent):
     assert state['sources'][0]['status'] == 'search_results'
     assert 'other.org' not in state['sources'][0]['text']
     assert state['sources'][1]['source_kind'] == 'interpreted' and state['sources'][1]['refs'] == [state['sources'][0]['ref']]
-    assert state['spent_cny'] > 0 and not state['unknown_cost'] and not sent
+    assert 'spent_cny' not in state and 'unknown_cost' not in state and not state['paused'] and not sent
     cycle(life); assert len(host.calls) == 3, 'Alarm must prevent another activity'
     life.record_dialogue(config['owner'], 't1', '私有问候', '你好')
     life.record_dialogue(config['owner'], 't1', '重复入站', '重复回复')
@@ -160,7 +157,7 @@ with fixture(archive_dialogue=True) as (life, host, config, clock, sent):
     clock[0] += 360; cycle(life); assert len(life.store.read()['diaries']) == 1
     assert life.store.read()['diaries'][0]['refs']
 
-for changes, expected in [({'prices': {}}, 'pricing_required'), ({'tool_costs': {}}, 'tool_pricing_required'),
+for changes, expected in [({'expires_at': None}, 'expiry_required'),
                            ({'expires_at': NOW - 1}, 'grant_expired')]:
     with fixture(**changes) as (life, host, *_):
         cycle(life); assert not host.calls and life.store.read()['last_error'] == expected
@@ -171,22 +168,24 @@ with fixture() as (life, host, config, clock, _):
     with life.store.edit() as s: s['energy'] = .1; s['energy_at'] = NOW
     cycle(life); assert not host.calls
 
-for kind in ('missing_usage', 'exception'):
-    with fixture() as (life, host, *_):
-        if kind == 'missing_usage': host.usage = SimpleNamespace(input_tokens=0, output_tokens=0, cost_usd=None)
-        else:
-            def fail(*args): raise RuntimeError('PRIVATE_PROVIDER_SECRET')
-            host.interceptor = fail
-        cycle(life); s = life.store.read()
-        assert s['unknown_cost'] and not host.tools
-        assert 'PRIVATE_PROVIDER_SECRET' not in (life.store.root / 'state.json').read_text()
-        cycle(life); assert len(host.calls) == 1
+with fixture() as (life, host, *_):
+    def fail(*args): raise RuntimeError('PRIVATE_PROVIDER_SECRET')
+    host.interceptor = fail
+    cycle(life); s = life.store.read()
+    assert s['paused'] and s['last_error'] == 'tool_result_unknown' and not host.tools
+    assert 'PRIVATE_PROVIDER_SECRET' not in (life.store.root / 'state.json').read_text()
+    cycle(life); assert len(host.calls) == 1
 
-with fixture(tool_costs={'web_search': .02, 'web_extract': 0}, daily_budget_cny=.01) as (life, host, *_):
-    cycle(life)
-    assert len(host.tools) == 1 and len(host.calls) == 2, 'One bounded reflection may finish after soft budget'
-    assert life.store.read()['sources'][-1]['source_kind'] == 'interpreted'
-    cycle(life); assert len(host.calls) == 2
+with fixture(provider='legacy', model='legacy', daily_budget_cny=10, usd_cny=7,
+             prices={'legacy/legacy': {'input_cny_per_million': 1, 'output_cny_per_million': 2}},
+             tool_costs={'web_search': .02}) as (life, host, *_):
+    raw_state = life.store.read()
+    raw_state.update(spent_cny=1.2, unknown_cost=True)
+    mod.atomic(life.store.root / 'state.json', raw_state)
+    migrated = life.store.read()
+    assert migrated['paused'] and migrated['last_error'] == 'tool_result_unknown'
+    assert 'spent_cny' not in migrated and 'unknown_cost' not in migrated
+    cycle(life); assert not host.calls
 
 with fixture() as (life, host, config, clock, _):
     entered, release = threading.Event(), threading.Event()
@@ -205,11 +204,16 @@ with fixture() as (life, host, *_):
     with life.store.edit() as s:
         s['active'] = dict(id='crashed', world_id='companion', started_at=NOW - 10, deadline=NOW + 60)
     cycle(life)
-    assert life.store.read()['paused'] and life.store.read()['unknown_cost'] and not host.calls
+    assert life.store.read()['paused'] and life.store.read()['active']['id'] == 'crashed' and not host.calls
     result = subprocess.run(['python3', str(ROOT / 'hermes-integration/life-admin.py'), '--state', str(life.runtime['STATE']),
-                             'reconcile-cost', '--spent-cny', '1.2', '--note', 'isolated billing fixture'], capture_output=True)
+                             'review-run', '--run-id', 'crashed'], capture_output=True)
     assert result.returncode == 0, result.stdout
     assert life.store.read()['active'] is None and life.store.read()['paused']
+    assert life.store.read()['activities'][-1]['status'] == 'interrupted'
+    resumed = subprocess.run(['python3', str(ROOT / 'hermes-integration/life-admin.py'), '--state', str(life.runtime['STATE']),
+                              'resume'], capture_output=True)
+    assert resumed.returncode == 0, resumed.stdout
+    assert not life.store.read()['paused']
 
 for issue in ('tool', 'url', 'reference'):
     with fixture(max_steps=1) as (life, host, *_):
@@ -268,7 +272,7 @@ for change in ('revoke', 'expire', 'crash', 'quiet', 'backoff'):
         assert life.store.read()['outbox'][0]['status'] == expected
         if change == 'backoff': assert life.store.read()['outbox'][0]['retry_at'] == NOW + 120
 
-print('PASS: autonomous lifecycle, source provenance, diary, budget/unknown usage, revocation, single runner, crash recovery, archives, account quota, durable outbox, receipts and no uncertain retry')
+print('PASS: autonomous lifecycle, source provenance, diary, unknown-result pause, revocation, single runner, crash recovery, archives, account quota, durable outbox, receipts and no uncertain retry')
 
 with fixture(targets={'owner': grant()}) as (life, host, config, clock, sent):
     ref = source(life)

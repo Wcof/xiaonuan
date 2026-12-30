@@ -6,17 +6,19 @@ import shutil
 import subprocess
 import zipfile
 
+from install import CORE_FILES
+
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = '1.6.1'
-MODULES = ['__init__.py', 'analyze.mjs', 'coding.py', 'companion.py', 'host-check.py',
+MODULES = ['__init__.py', 'adapter.json', 'analyze.mjs', 'coding.py', 'companion.py', 'host-check.py',
            'identity-admin.py', 'identity_binding.py', 'install.py', 'life-admin.py',
-           'life.py', 'maintenance.py', 'memory.py', 'outbox.py', 'plugin.yaml', 'portable.py', 'addons.py',
-           'archive.py', 'archive_runner.py', 'semantic.py', 'memory-admin.py']
+           'life.py', 'maintenance.py', 'outbox.py', 'plugin.yaml', 'portable.py', 'addons.py',
+           'archive_runner.py', 'memory-admin.py']
 
 
 def build():
     node = shutil.which('node')
-    if not node or not (ROOT / 'mcp-server/dist/persona.js').is_file():
+    if not node or not all((ROOT / 'mcp-server/dist' / name).is_file() for name in ('persona.js', 'core.js')):
         raise RuntimeError('Build mcp-server first and make Node available')
     persona = json.loads(subprocess.check_output([node, str(ROOT / 'mcp-server/dist/persona.js')],
                                                 text=True, encoding='utf-8', timeout=10))
@@ -24,6 +26,16 @@ def build():
     template = json.loads((ROOT / 'config/persona.example.json').read_text(encoding='utf-8'))
     persona['master'] = template['master']
     files = {f'hermes-integration/{name}': (ROOT / 'hermes-integration' / name).read_bytes() for name in MODULES}
+    files['drivers/https_reader.py'] = (ROOT / 'drivers/https_reader.py').read_bytes()
+    for name in ('__init__.py', '__main__.py'):
+        files['alma_integration/' + name] = (ROOT / 'alma_integration' / name).read_bytes()
+    for name in ('__init__.py', '__main__.py', 'catalog.py', 'transport.py', 'chat.py'):
+        files['xiaonuan_adapters/' + name] = (ROOT / 'xiaonuan_adapters' / name).read_bytes()
+    for path in sorted((ROOT / 'xiaonuan_adapters/specs').glob('*.json')):
+        if path.is_symlink(): raise ValueError('symlink_adapter')
+        files[path.relative_to(ROOT).as_posix()] = path.read_bytes()
+    for name in CORE_FILES:
+        files[f'xiaonuan_core/{name}'] = (ROOT / 'xiaonuan_core' / name).read_bytes()
     for path in sorted((ROOT / 'mcp-server/dist').rglob('*.js')):
         if path.is_symlink(): raise ValueError('symlink_build_artifact')
         files[path.relative_to(ROOT).as_posix()] = path.read_bytes()
@@ -46,7 +58,7 @@ def build():
             files[path.relative_to(ROOT).as_posix()] = path.read_bytes()
     # Keep the documentation's relative links valid in the standalone package.
     for name in ['server-installation.md', 'installation.md', 'hermes-addons.md', 'coding-cli.md',
-                 'private-memory.md', 'personal-agent-completion.md', 'xiaonuan-regression-test.md']:
+                 'private-memory.md', 'portable-profile.md', 'runtime-adapters.md', 'personal-agent-completion.md', 'xiaonuan-regression-test.md']:
         files['docs/' + name] = (ROOT / 'docs' / name).read_bytes()
     files['hermes-integration/README.md'] = (ROOT / 'hermes-integration/README.md').read_bytes()
     files['dsh-plugin/README.md'] = (ROOT / 'dsh-plugin/README.md').read_bytes()

@@ -130,7 +130,7 @@ with tempfile.TemporaryDirectory(prefix='coding-', dir=scratch) as directory:
     calls = []
     fake_os = SimpleNamespace(**{k: getattr(os, k) for k in dir(os) if k != 'name'}, name='nt')
     fake_msvcrt = SimpleNamespace(LK_NBLCK=2, locking=lambda fd, mode, count: calls.append((os.lseek(fd, 0, os.SEEK_CUR), mode, count)))
-    with patch.object(portable, 'os', fake_os), patch.dict(sys.modules, {'msvcrt': fake_msvcrt}):
+    with patch.object(portable.locks, 'os', fake_os), patch.dict(sys.modules, {'msvcrt': fake_msvcrt}):
         portable.acquire_lock(base / 'windows.lock').close()
     assert calls == [(0, 2, 1)]
     assert str(portable.default_home({'HERMES_HOME': str(base)}, 'nt')) == str(base)
