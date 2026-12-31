@@ -2,6 +2,36 @@
 
 小暖的人格、情绪和记忆规则独立于执行工具。项目本身不提供模型或计费，模型与配额由 Hermes、Alma、Codex、Claude、DSH 等执行工具提供。更换工具时，身份、固定人格和记忆规则保持一致；具体工具调用与私人状态访问取决于接入方式和管理员授权。
 
+## 在 Alma 里对话创建 Bot
+
+在自己的 Alma 私聊里发送下面这句话。可以直接带上名字、性格和角色，也可以等 Alma 问你。
+
+> 请读取 https://github.com/Wcof/xiaonuan 根目录的 SKILL.md，按它的步骤帮我新建一个独立的 Alma Bot。只问我还没说过的信息，保留现有 Bot 和全局设置。
+
+例如，Alma 问「希望我叫什么、性格怎样、平时帮你做什么？」你可以回答：
+
+> 叫小暖，温柔、有主见，做我的董事长秘书。叫我老板。复杂的事帮我安排分工，核对结果再汇报。
+
+Alma 会把缺失的人格信息和本地钩子的授权放在一起询问。创建只需本人确认一次：
+
+1. 在 Alma 左侧栏顶部找到「机器人（1 个新提案）」，点击同一行的「管理」，核对名字和标识后批准提案。
+2. 回到原对话说「已确认」，等 Alma 核对绑定并注册钩子后，进入新 Bot 私聊。
+
+默认标识为 `xiaonuan`。再次使用会先检查状态，同名冲突或创建结果不明时不会覆盖或重复提交。初始化从[中性模板](config/persona.example.json)开始，不导入维护者身份或 Hermes 记忆。
+
+### 情绪如何生效
+
+真实聊天时，Alma 在模型回答前触发 `chat.system.transform`。本地处理器核对线程和 Bot 绑定，读取本轮文字，调用原有 OCEAN 和 PAD 算法，把人格、语气建议及风险提示追加到本轮系统提示。相同消息 ID 在最近 64 条内去重。情绪演算不需要模型调用 Bash。其他工作仍可使用 Alma 原生工具。
+
+- **使用条件**：本人独占的 Alma、已配置模型、Git、Python 3.9+、Node.js 18+、npm、POSIX Shell 和支持 Bot、线程查询与文件钩子的 Alma CLI。首次构建和安装按 [SKILL.md](SKILL.md) 进行，可能触发宿主审批。保留仓库位置和运行环境。无需 Hermes 或独立服务。
+- **隐私**：授权后合并写入 `~/.config/alma/hooks.json`。这是全局钩子，每次事件会启动本地进程并传入系统提示。处理器先过滤线程，不查询无关会话；仅在匹配的私聊读取末尾至多两条消息，从中提取用户文字。不要共享 Bot 或加入群聊。人格、称呼、绑定和情绪状态保存在 `~/.xiaonuan/alma-bots/`，不保存聊天原文。宿主和模型仍按自身设置处理内容。
+- **核验**：让 Alma 运行 `python3 -m alma_integration.bot status xiaonuan`。先确认 `ready` 和 `hook_registered: true`，再发两条私聊确认 `turns` 增加两次。计数表示本地演算已提交，不保证模型采纳或回复送达。关键词估计可能漏判，例如「旅行计划通过了，真的太开心啦」可能被判为任务。它不用于心理诊断。
+- **停用**：让 Alma 运行 `python3 -m alma_integration.bot disconnect xiaonuan`，只移除该标识的钩子项。重新启用用 `connect`。提议方式不改写 Bot 自带的 SOUL，移除钩子、命令失效或宿主跳过该事件时，宿主可能只使用默认人格。老版要求模型运行 Bash 的 Bot 不会自动迁移，请勿叠加两种方式。
+
+### 后续增加能力
+
+[SOUL.md](SOUL.md) 定义新伙伴的通用规则，办公、研发、委派等能力留在宿主技能中。修改模板只影响之后创建的伙伴。原有终端适配器与 Hermes 档案接管仍独立可用。
+
 ## 独立运行核心
 
 需要 Node.js 18+ 和 Python 3.9+。新人格可在构建后运行 `node init-persona.mjs` 创建 `config/persona.local.json`。
@@ -32,7 +62,8 @@ python3 -m xiaonuan_adapters chat "$XIAONUAN_HOME" codex
 | 入口 | 用途 |
 | --- | --- |
 | `xiaonuan_core/` | 人格与 PAD 演算、档案锁与事务、记忆修订与来源、每日反思、生活和语义总结 |
-| `xiaonuan_adapters/` / `alma_integration/` | 前台适配器 v1、本人独占交互终端与原 Alma 兼容命令 |
+| `alma_integration/bot.py`、`hooks.py` | Alma Bot 提议、绑定核对与私聊回复前注入 |
+| `xiaonuan_adapters/` / `alma_integration/__main__.py` | 前台适配器 v1、本人独占交互终端与原 Alma 兼容命令 |
 | `drivers/https_reader.py` | 限定白名单的公开 HTTPS 文本读取驱动（不含模型接口） |
 | `mcp-server/src/core.ts` & `persona.ts` | 共享意图、PAD、需求、风险判断与人格配置校验 |
 | `mcp-server/dist/index.js` | 标准输入／输出 MCP 服务（含 Markdown 7/4/12 时间层滚动聚合与 Topic 读写） |
