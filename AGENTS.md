@@ -9,7 +9,7 @@ xiaonuan 是小暖人格与情绪交互工程。`mcp-server/` 是实现子模块
 - `init-persona.mjs`：新人格交互初始化，复用已构建的校验器，独占保存本地配置；不覆盖已有身份，不导入运行数据。安装工作流见 docs/installation.md。
 - `xiaonuan_core/`：独立人格、情绪、记忆与档案事务、自述、反思、生活和语义任务。单轮预览只读。切换流程见 docs/portable-profile.md。
 - `xiaonuan_adapters/`：前台适配器 v1 和本人独占的终端。新工具通过适配器声明或外部转接程序接入，不在核心增加宿主分支。协议与测试见 docs/runtime-adapters.md。模型只生成回答，记忆管理由本人命令触发。
-- `alma_integration/`：保留原终端兼容入口。原生 Bot 由根 `SKILL.md` 引导、`SOUL.md` 定义运行规则、`alma_integration.bot` 发起提议并核对用户确认的私聊绑定。已有手动 Bot 只允许在本人当前私聊用 `attach` 绑定，交叉核对宿主 Bot ID、线程和私聊元数据，沿用原生职责、SOUL 与记忆，不导出或改写它们。聊天内不得冒充本人创建或改写其他 Bot。原生 chat.system.transform 钩子需明确授权，先过滤线程再处理数据，安装与卸载保留其他钩子。只从中性模板生成 AI 身份，独立保存人格与数值状态，不接管私人档案。新增工作能力沿用宿主工具，不进入人格核心。隔离验证见 `python3 tests/alma_bot_check.py`。
+- `alma_integration/`：保留原终端兼容入口。原生 Bot 由根 `SKILL.md` 引导、`SOUL.md` 定义运行规则、`alma_integration.bot` 发起提议并核对用户确认的私聊绑定；完成绑定后以 Bot ID 和私聊线程为准，允许用户在 Alma 客户端修改职责、名称、`SOUL.md` 与记忆，原生 `SOUL.md` 非空且已自定义时钩子自动让出静态人格只注入动态情绪。已有手动 Bot 只允许在本人当前私聊用 `attach` 绑定，交叉核对宿主 Bot ID、线程和私聊元数据，沿用原生职责、SOUL 与记忆，不导出或改写它们。聊天内不得冒充本人创建或改写其他 Bot。原生 chat.system.transform 钩子需明确授权，先过滤线程再处理数据，安装与卸载保留其他钩子。只从中性模板生成 AI 身份，独立保存人格与数值状态，不接管私人档案。新增工作能力沿用宿主工具，不进入人格核心。隔离验证见 `python3 tests/alma_bot_check.py`。
 - `drivers/` 放可选的受信后台适配器。
 - `mcp-server/src/core.ts` 与 `persona.ts`：共享输入分析和人格校验，使用现有 TypeScript 构建目录，可独立于 MCP 服务编译。
 - `hermes-integration/`：Hermes 生命周期插件、安装器、维护程序与回归检查。

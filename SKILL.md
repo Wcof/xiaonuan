@@ -30,4 +30,4 @@ XIAONUAN_INPUT
 
 必填 name、personality（1 至 8 项）、role。address 和 guidance 可省略。不要添加身份资料、权限或工具配置。看到 awaiting_approval 后，请用户在 Alma 左侧栏「机器人（1 个新提案）」同一行的「管理」里确认这一个提议，确认后回复「已确认」。禁止自行审批、直接创建、修改其他 Bot 或切换身份。不要把提出申请说成已安装。
 
-4. 用户确认后，在原仓库运行 `python3 -m alma_integration.bot connect xiaonuan`。只使用原标识。该操作核对提议标记和私聊后注册钩子。仅当 ready 且 hook_registered 为 true 才告知可以进入该 Bot 私聊。不得代发消息。出现冲突、审批不明或失败只用同一标识的 status 复核，禁止换标识重试。若用户只查询状态，不执行 connect。可按用户要求用 `python3 -m alma_integration.bot disconnect xiaonuan` 解除本项目钩子，不删除 Bot 或人格。
+4. 用户确认后，在原仓库运行 `python3 -m alma_integration.bot connect xiaonuan`。只使用原标识。该操作核对提议标记和私聊后绑定 Bot ID 与私聊线程并注册钩子。仅当 ready 且 hook_registered 为 true 才告知可以进入该 Bot 私聊，并说明后续可直接在 Alma 客户端修改职责、`SOUL.md` 和记忆（保存原生 `SOUL.md` 后钩子自动切换为仅注入动态情绪建议，无需重新绑定）。不得代发消息。出现冲突、审批不明或失败只用同一标识的 status 复核，禁止换标识重试。若用户只查询状态，不执行 connect。可按用户要求用 `python3 -m alma_integration.bot disconnect xiaonuan` 解除本项目钩子，不删除 Bot 或人格。

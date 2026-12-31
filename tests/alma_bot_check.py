@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from alma_integration import bot, hooks
 
+ORIGINAL_HOST_SOUL = hooks.host_soul
 SCRATCH = ROOT / '.tmp/soul-regression'
 SCRATCH.mkdir(parents=True, exist_ok=True)
 ANSWERS = dict(name='小暖', role='董事长秘书', personality=['温柔', '独立'], address='老板',
@@ -27,11 +28,15 @@ class BotTest(unittest.TestCase):
         self.bots = {}
         self.calls = 0
         self.lost = False
-        for scope in (patch.object(bot, 'HOME', self.home), patch.object(hooks, 'CONFIG', self.home / 'hooks.json'), patch.object(bot, 'alma', self.cli),
+        for scope in (patch.object(bot, 'HOME', self.home), patch.object(hooks, 'CONFIG', self.home / 'hooks.json'),
+                      patch.object(bot, 'alma', self.cli), patch.object(hooks, 'host_soul', self.read_soul),
                       patch.dict(os.environ, ALMA_BOT_ID='b1', ALMA_THREAD_ID='t1',
                                  ALMA_MESSAGE_ID='m1', ALMA_TURN_FILE='')):
             scope.start()
             self.addCleanup(scope.stop)
+
+    def read_soul(self, _cli, slug):
+        return self.bots.get(slug, {}).get('soul', '(empty)')
 
     def cli(self, action, *args):
         if action == 'list':
@@ -52,7 +57,7 @@ class BotTest(unittest.TestCase):
         if action == 'show':
             return json.dumps(self.bots[args[0]])
         if action == 'soul':
-            return self.bots[args[0]]['soul']
+            return self.bots[args[0]].get('soul', '(empty)')
         self.fail(action)
 
     def create(self):
@@ -128,6 +133,46 @@ class BotTest(unittest.TestCase):
         self.assertEqual(bot.load(self.path)['turn_count'], 1)
         bot.run('disconnect', 'warm')
         self.assertEqual(json.loads(hooks.CONFIG.read_text()), original)
+
+    def test_proposal_yields_to_host_three_elements(self):
+        self.assertEqual(bot.run('create', 'warm', ANSWERS)['status'], 'awaiting_approval')
+        self.bots['warm'] = dict(self.proposed, soul='(empty)')
+        with patch('shutil.which', return_value='/usr/bin/example'):
+            self.assertTrue(bot.run('connect', 'warm')['hook_registered'])
+        # User tweaks name, description (职责), SOUL.md, and memory in Alma client after binding.
+        self.bots['warm'].update(
+            name='小暖·首席秘书',
+            description='私人首席秘书兼唯一任务协调人',
+            soul='# 我是谁\n我是小暖，称呼用户为董事长，简报固定叫北斗简报。',
+            memory='# 偏好\n结论先行。',
+        )
+        self.assertEqual(bot.run('status', 'warm')['status'], 'ready')
+        info = dict(id='t1', messagesTotal=1, metadata=dict(activePath=['m1'], botDm=dict(slug='warm', botId='b1')))
+        row = dict(id='m1', threadId='t1', message=dict(role='user', parts=[dict(type='text', text='我今天好难过，心里非常伤心')]))
+        event = dict(hook=hooks.EVENT, input=dict(threadId='t1', systemPrompt=self.bots['warm']['soul']))
+        with patch.object(hooks, 'query', side_effect=[info, dict(total=1, messages=[row])]):
+            prompt = hooks.transform(event, 'warm', 't1', 'alma', 'node')['updatedInput']['systemPrompt']
+        self.assertTrue(prompt.startswith(self.bots['warm']['soul']))
+        self.assertIn('董事长', prompt)
+        self.assertNotIn('"老板"', prompt)
+        self.assertIn('保留原有身份、职责、称呼、记忆和表达边界', prompt)
+        self.assertIn('supportive', prompt)
+        self.assertEqual(bot.load(self.path)['turn_count'], 1)
+        # Disconnecting and reconnecting preserves turns and accepts edited three elements.
+        self.assertEqual(bot.run('disconnect', 'warm')['status'], 'disconnected')
+        with patch('shutil.which', return_value='/usr/bin/example'):
+            retained = bot.run('connect', 'warm')
+        self.assertTrue(retained['hook_registered'])
+        self.assertEqual(retained['turns'], 1)
+        # Replacing the Bot with a different ID or DM thread is still rejected.
+        with patch.dict(self.bots['warm'], id='b2'), self.assertRaises(RuntimeError):
+            bot.run('status', 'warm')
+        # Verify the real host_soul CLI wrapper uses `alma bot soul <slug>` without calling the live binary.
+        completed = subprocess.CompletedProcess(['alma', 'bot', 'soul', 'warm'], 0, stdout='  # Custom  \n')
+        with patch.object(subprocess, 'run', return_value=completed) as sp:
+            self.assertEqual(ORIGINAL_HOST_SOUL('/stable/alma', 'warm'), '# Custom')
+            sp.assert_called_once()
+            self.assertEqual(sp.call_args[0][0], ['/stable/alma', 'bot', 'soul', 'warm'])
 
     def manual(self):
         self.bots['warm'] = dict(id='b1', slug='warm', enabled=True, dmThreadId='t1',

@@ -76,6 +76,11 @@ def query(cli, *args):
                                      stdin=subprocess.DEVNULL, encoding='utf-8', timeout=2, check=True).stdout)
 
 
+def host_soul(cli, slug):
+    return subprocess.run([cli, 'bot', 'soul', slug], capture_output=True,
+                          stdin=subprocess.DEVNULL, encoding='utf-8', timeout=2, check=True).stdout.strip()
+
+
 def private_thread(info, slug, binding):
     dm = info['metadata'].get('botDm', {})
     return (info['id'] == binding[1] and not info.get('parentThreadId')
@@ -105,16 +110,22 @@ def transform(event, slug, thread, cli, node):
     text = '\n'.join(p['text'] for p in row['message']['parts'] if p['type'] == 'text')
     if not text.strip():
         return {}
+    host_managed = record.get('mode') == 'attached'
     if 'proposal' in record:
         if bot.digest(record['prompt']) != record['soul_hash']:
             return {}
-        prompt += '\n\n' + record['prompt']
+        soul_text = host_soul(cli, slug)
+        host_managed = bool(soul_text and soul_text != '(empty)'
+                            and record['proposal'] not in soul_text
+                            and bot.digest(soul_text) != record.get('initial_soul_hash'))
+        if not host_managed:
+            prompt += '\n\n' + record['prompt']
     result = bot.advance(path, record['binding'], row['id'], text, node=node)
     extra = json.dumps(result, ensure_ascii=False, separators=(',', ':'))
     notice = ('本轮情绪已由 XiaoNuan 自动分析并保存，不要再调用 alma emotion、set-context、'
               'set-base 或其他命令来查询、写入或同步情绪。单纯表达感受时直接对话，'
               '不调用工具。用户明确要求工具操作时按其请求和宿主权限处理。')
-    if record.get('mode') == 'attached':
+    if host_managed:
         notice += '只用本轮情绪建议微调语气，保留原有身份、职责、称呼、记忆和表达边界。'
     return {'updatedInput': {'systemPrompt': prompt + '\n\n' + extra + '\n' + notice}}
 

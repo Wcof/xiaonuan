@@ -57,7 +57,9 @@ def load(path):
                 'pad_vector', 'completed_turns', 'turn_count', 'last'} or not isinstance(record['binding'], list)
                 or len(record['binding']) != 2 or not all(isinstance(v, str) and v for v in record['binding'])):
             raise ValueError('invalid_attachment')
-    elif record['version'] != 1 or not re.fullmatch('[0-9a-f]{64}', record['soul_hash']):
+    elif (record['version'] != 1 or not re.fullmatch('[0-9a-f]{64}', record['soul_hash'])
+            or ('initial_soul_hash' in record
+                and not re.fullmatch('[0-9a-f]{64}', str(record['initial_soul_hash'])))):
         raise ValueError('invalid_bot_record')
     soul.validate_traits(record['traits'])
     soul.decayed(record, time.time())
@@ -164,12 +166,13 @@ def setup(path, slug, answers, action, caller):
     if bot['slug'] != slug or not bot['id'] or bot.get('enabled') is not True:
         raise RuntimeError('bot_verification_failed')
     if 'proposal' in record:
-        if (bot.get('description') != record['proposal'] or bot['name'] != record['name']
-                or digest(record['prompt']) != record['soul_hash']):
+        if digest(record['prompt']) != record['soul_hash'] or (
+                'binding' not in record and (bot.get('description') != record['proposal']
+                                             or bot['name'] != record['name'])):
             raise RuntimeError('proposal_mismatch')
         if 'binding' not in record and action != 'connect':
             return {'status': 'approved', 'slug': slug}
-    else:
+    elif 'binding' not in record or action == 'create':
         prompt = alma('soul', slug)
         marker = re.search(r'(?m)^<!-- xiaonuan:[a-f0-9]{32} -->$', prompt)
         if not marker or digest(prompt[:marker.end()]) != record['soul_hash']:
@@ -180,12 +183,17 @@ def setup(path, slug, answers, action, caller):
     binding = [bot['id'], bot.get('dmThreadId')]
     if not all(isinstance(v, str) and v for v in binding):
         raise RuntimeError('missing_private_thread')
+    if caller and caller != binding:
+        raise RuntimeError('binding_changed')
+    initial_soul = digest(alma('soul', slug)) if 'proposal' in record and 'binding' not in record else None
     with locks.acquire_lock(path.with_suffix('.lock')):
         stored = load(path)
         if stored['soul_hash'] != record['soul_hash'] or stored.get('binding', binding) != binding:
             raise RuntimeError('binding_changed')
         if 'binding' not in stored:
             stored['binding'] = binding
+            if initial_soul is not None:
+                stored['initial_soul_hash'] = initial_soul
             state.write(path, stored)
     from . import hooks
     if action == 'connect':

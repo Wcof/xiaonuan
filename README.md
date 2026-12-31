@@ -30,6 +30,7 @@ Alma 会把缺失的人格信息和本地钩子的授权放在一起询问。创
 
 1. 在 Alma 左侧栏顶部找到「机器人（1 个新提案）」，点击同一行的「管理」，核对名字和标识后批准提案。
 2. 回到原对话说「已确认」，等 Alma 核对绑定并注册钩子后，进入新 Bot 私聊。
+3. **随时在 Alma 客户端微调三要素**：完成 `connect` 绑定后，以宿主三要素（职责、`SOUL.md`、记忆）为唯一真源。你可以在 Alma 客户端直接修改该 Bot 的职责、`SOUL.md`、记忆或显示名，绑定只认 Bot ID 与私聊线程，不会报错，也不会丢失已有情绪进度。尚未填写原生 `SOUL.md` 时由对话初始化人格兜底；一旦你在 Alma 保存自定义 `SOUL.md`，钩子自动停止重复注入初始人格文本，仅追加每轮动态情绪与语气建议（与 `attach` 一致）。
 
 默认标识为 `xiaonuan`。再次使用会先检查状态，同名冲突或创建结果不明时不会覆盖或重复提交。初始化从[中性模板](config/persona.example.json)开始，不导入维护者身份或 Hermes 记忆。
 
@@ -40,7 +41,7 @@ Alma 会把缺失的人格信息和本地钩子的授权放在一起询问。创
 - **使用条件**：本人独占的 Alma、已配置模型、Git、Python 3.9+、Node.js 18+、npm、POSIX Shell 和支持 Bot、线程查询与文件钩子的 Alma CLI。首次构建和安装按 [SKILL.md](SKILL.md) 进行，可能触发宿主审批。保留仓库位置和运行环境。无需 Hermes 或独立服务。
 - **隐私**：授权后合并写入 `~/.config/alma/hooks.json`。这是全局钩子，每次事件会启动本地进程并传入系统提示。处理器先过滤线程，不查询无关会话；仅在匹配的私聊读取末尾至多两条消息，从中提取用户文字。不要共享 Bot 或加入群聊。人格、称呼、绑定和情绪状态保存在 `~/.xiaonuan/alma-bots/`，不保存聊天原文。宿主和模型仍按自身设置处理内容。
 - **核验**：让 Alma 运行 `python3 -m alma_integration.bot status xiaonuan`。先确认 `ready` 和 `hook_registered: true`，再发两条私聊确认 `turns` 增加两次。计数表示本地演算已提交，不保证模型采纳或回复送达。关键词估计可能漏判，例如「旅行计划通过了，真的太开心啦」可能被判为任务。它不用于心理诊断。
-- **停用**：让 Alma 运行 `python3 -m alma_integration.bot disconnect xiaonuan`，只移除该标识的钩子项。重新启用用 `connect`。提议方式不改写 Bot 自带的 SOUL，移除钩子、命令失效或宿主跳过该事件时，宿主可能只使用默认人格。老版要求模型运行 Bash 的 Bot 不会自动迁移，请勿叠加两种方式。
+- **停用**：让 Alma 运行 `python3 -m alma_integration.bot disconnect xiaonuan`，只移除该标识的钩子项。重新启用用 `connect`。尚未在 Alma 客户端填写原生 `SOUL.md` 时，移除钩子、命令失效或宿主跳过该事件会让宿主只使用默认人格；已在 Alma 客户端保存原生职责、`SOUL.md` 和记忆的 Bot 则继续保留三要素设定。老版要求模型运行 Bash 的 Bot 不会自动迁移，请勿叠加两种方式。
 
 ### 后续增加能力
 
