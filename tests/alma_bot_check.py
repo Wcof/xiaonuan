@@ -129,6 +129,66 @@ class BotTest(unittest.TestCase):
         bot.run('disconnect', 'warm')
         self.assertEqual(json.loads(hooks.CONFIG.read_text()), original)
 
+    def manual(self):
+        self.bots['warm'] = dict(id='b1', slug='warm', enabled=True, dmThreadId='t1',
+                                 description='原始职责', soul='原始人格', memory='原始记忆')
+        return dict(id='t1', messagesTotal=1, metadata=dict(activePath=['m1'], botDm=dict(slug='warm', botId='b1')))
+
+    def test_attach_preserves_host_and_pad(self):
+        info = self.manual()
+        before = self.bots['warm'].copy()
+        row = dict(id='m1', threadId='t1', message=dict(role='user', parts=[dict(type='text', text='我今天好难过，心里非常伤心')]))
+        event = dict(hook=hooks.EVENT, input=dict(threadId='t1', systemPrompt='原始人格'))
+        with patch.object(hooks, 'query', return_value=info), patch('shutil.which', return_value='/bin/example'):
+            with patch.object(bot, 'alma', wraps=self.cli) as cli:
+                self.assertTrue(bot.run('attach')['hook_registered'])
+                cli.assert_called_once_with('list', '--all', '--json')
+            with patch.object(hooks, 'query', side_effect=[info, dict(total=1, messages=[row])]):
+                prompt = hooks.transform(event, 'warm', 't1', 'alma', 'node')['updatedInput']['systemPrompt']
+            self.assertTrue(prompt.startswith('原始人格'))
+            self.assertIn('supportive', prompt)
+            self.assertNotIn('未命名伙伴', prompt)
+            saved = self.path.read_bytes()
+            self.assertEqual(bot.run('attach', 'warm')['turns'], 1)
+            self.assertEqual(len(hooks.read_config()[2]), 1)
+            self.assertEqual(bot.run('disconnect')['status'], 'disconnected')
+            self.assertFalse(bot.run('status')['hook_registered'])
+            self.assertTrue(bot.run('connect')['hook_registered'])
+            self.assertEqual(saved, self.path.read_bytes())
+        self.assertEqual(self.bots['warm'], before)
+        self.assertNotIn('原始', saved.decode())
+        self.assertNotIn('伤心', saved.decode())
+
+    def test_attach_denies_wrong_identity(self):
+        info = self.manual()
+        with patch.object(hooks, 'query', return_value=info):
+            for key in ('ALMA_THREAD_ID', 'ALMA_BOT_ID'):
+                with patch.dict(os.environ, {key: 'other'}), self.assertRaises(RuntimeError):
+                    bot.run('attach')
+            with self.assertRaises(RuntimeError):
+                bot.run('attach', 'other')
+            for changes in (dict(enabled=False), dict(isDefault=True), dict(dmThreadId='room'), dict(id='other')):
+                with patch.dict(self.bots['warm'], changes), self.assertRaises(RuntimeError):
+                    bot.run('attach')
+            for changes in (dict(parentThreadId='room'), dict(metadata={})):
+                with patch.dict(info, changes), self.assertRaises(RuntimeError):
+                    bot.run('attach')
+        self.assertFalse(self.path.exists())
+        self.assertFalse(hooks.CONFIG.exists())
+
+    def test_attach_rejects_reused_slug_and_corruption(self):
+        info = self.manual()
+        with patch.object(hooks, 'query', return_value=info), patch('shutil.which', return_value='/bin/example'):
+            bot.run('attach')
+            saved = self.path.read_bytes()
+            with patch.dict(self.bots['warm'], id='other'), self.assertRaises(RuntimeError):
+                bot.run('status', 'warm')
+            self.assertEqual(saved, self.path.read_bytes())
+            self.path.write_text('{}')
+            with self.assertRaises(KeyError):
+                bot.run('attach')
+            self.assertEqual(self.path.read_bytes(), b'{}')
+
     def test_durable_cli(self):
         scratch = Path.home() / '.config/alma/scratch/cli-1/alma'
         with patch('shutil.which', side_effect=['/usr/local/bin/node', str(scratch), '/stable/alma']):

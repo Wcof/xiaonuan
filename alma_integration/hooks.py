@@ -76,6 +76,12 @@ def query(cli, *args):
                                      stdin=subprocess.DEVNULL, encoding='utf-8', timeout=2, check=True).stdout)
 
 
+def private_thread(info, slug, binding):
+    dm = info['metadata'].get('botDm', {})
+    return (info['id'] == binding[1] and not info.get('parentThreadId')
+            and dm.get('slug') == slug and dm.get('botId') == binding[0])
+
+
 def transform(event, slug, thread, cli, node):
     if event.get('hook') != EVENT or event['input'].get('threadId') != thread:
         return {}
@@ -87,9 +93,7 @@ def transform(event, slug, thread, cli, node):
     if record['binding'][1] != thread:
         return {}
     info = query(cli, 'info', thread)
-    dm = info['metadata'].get('botDm', {})
-    if (info['id'] != thread or info.get('parentThreadId') or dm.get('slug') != slug
-            or dm.get('botId') != record['binding'][0]):
+    if not private_thread(info, slug, record['binding']):
         return {}
     total = info['messagesTotal']
     page = query(cli, 'messages', thread, '2', '--full', '--offset', str(max(0, total - 2)))
@@ -110,6 +114,8 @@ def transform(event, slug, thread, cli, node):
     notice = ('本轮情绪已由 XiaoNuan 自动分析并保存，不要再调用 alma emotion、set-context、'
               'set-base 或其他命令来查询、写入或同步情绪。单纯表达感受时直接对话，'
               '不调用工具。用户明确要求工具操作时按其请求和宿主权限处理。')
+    if record.get('mode') == 'attached':
+        notice += '只用本轮情绪建议微调语气，保留原有身份、职责、称呼、记忆和表达边界。'
     return {'updatedInput': {'systemPrompt': prompt + '\n\n' + extra + '\n' + notice}}
 
 

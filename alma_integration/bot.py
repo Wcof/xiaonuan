@@ -52,7 +52,12 @@ def render(slug, answers):
 
 def load(path):
     record = profile.checked_json(path)
-    if record['version'] != 1 or not re.fullmatch('[0-9a-f]{64}', record['soul_hash']):
+    if record.get('mode') == 'attached':
+        if (record['version'] != 2 or set(record) - {'version', 'mode', 'binding', 'traits', 'timestamp',
+                'pad_vector', 'completed_turns', 'turn_count', 'last'} or not isinstance(record['binding'], list)
+                or len(record['binding']) != 2 or not all(isinstance(v, str) and v for v in record['binding'])):
+            raise ValueError('invalid_attachment')
+    elif record['version'] != 1 or not re.fullmatch('[0-9a-f]{64}', record['soul_hash']):
         raise ValueError('invalid_bot_record')
     soul.validate_traits(record['traits'])
     soul.decayed(record, time.time())
@@ -78,13 +83,58 @@ def proposal(path, slug, answers):
     return {'status': 'awaiting_approval', 'slug': slug}
 
 
-def setup(path, slug, answers, action):
+def current_dm():
+    from . import hooks
+    bot_id, thread = os.getenv('ALMA_BOT_ID'), os.getenv('ALMA_THREAD_ID')
+    if not bot_id or not thread or not re.fullmatch(r'[a-zA-Z0-9_-]{1,160}', thread):
+        raise RuntimeError('private_turn_required')
+    info = hooks.query('alma', 'info', thread)
+    slug = info['metadata'].get('botDm', {}).get('slug')
+    if not slug or not hooks.private_thread(info, slug, [bot_id, thread]):
+        raise RuntimeError('private_turn_required')
+    return slug, [bot_id, thread]
+
+
+def attachment(path, slug, bots, action, caller):
+    from . import hooks
+    matches = [b for b in bots if b['slug'] == slug]
+    if len(matches) != 1 or matches[0].get('enabled') is not True or matches[0].get('isDefault'):
+        raise RuntimeError('enabled_custom_bot_required')
+    binding = [matches[0]['id'], matches[0].get('dmThreadId')]
+    if not all(isinstance(v, str) and v for v in binding) or (caller and caller != binding):
+        raise RuntimeError('binding_changed')
+    if action not in ('attach', 'status', 'connect'):
+        raise RuntimeError('slug_in_use')
+    if action == 'attach':
+        # Verify the shared build before persisting a binding. Never read the Bot's SOUL or memory.
+        traits = soul.validate_traits(profile.checked_json(ROOT / 'config/persona.example.json')['ai']['traits'])
+        turns.analyze('你好')
+    with locks.acquire_lock(path.with_suffix('.lock')):
+        if path.exists() or path.is_symlink():
+            record = load(path)
+            if record.get('mode') != 'attached' or record['binding'] != binding:
+                raise RuntimeError('binding_changed')
+        elif action == 'attach' and caller == binding:
+            record = dict(version=2, mode='attached', binding=binding, traits=traits, timestamp=time.time(),
+                          pad_vector=soul.BASELINE, completed_turns=[], turn_count=0)
+            state.write(path, record)
+        else:
+            raise RuntimeError('missing_attachment')
+    if action in ('attach', 'connect'):
+        hooks.install(slug, binding[1])
+    return {'status': 'ready', 'mode': 'attached', 'slug': slug, 'turns': record['turn_count'],
+            'hook_registered': hooks.registered(slug, binding[1])}
+
+
+def setup(path, slug, answers, action, caller):
     bots = json.loads(alma('list', '--all', '--json'))['bots']
     if not isinstance(bots, list):
         raise ValueError('invalid_bot_list')
+    record = load(path) if path.exists() else None
+    if action == 'attach' or (record and record.get('mode') == 'attached'):
+        return attachment(path, slug, bots, action, caller)
     taken = any(b['slug'] == slug or b['id'] == slug for b in bots)
-    if path.exists():
-        record = load(path)
+    if record:
         if not taken:
             if 'proposal' in record and 'binding' not in record:
                 return {'status': 'approval_unconfirmed', 'slug': slug}
@@ -178,7 +228,15 @@ def advance(path, binding, message, text, *, node='node'):
         return result
 
 
-def run(action, slug, payload=None):
+def run(action, slug=None, payload=None):
+    caller = None
+    if action == 'attach' or slug is None:
+        if action not in ('attach', 'status', 'connect', 'disconnect') or payload is not None:
+            raise ValueError('invalid_action')
+        current, caller = current_dm()
+        if slug is not None and slug != current:
+            raise RuntimeError('wrong_private_bot')
+        slug = current
     if not re.fullmatch('[a-z][a-z0-9-]{0,31}', slug) or slug == 'alma':
         raise ValueError('invalid_slug')
     HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -187,22 +245,29 @@ def run(action, slug, payload=None):
         raise ValueError('invalid_path')
     if action == 'turn':
         return turn(path, payload)
+    if action in ('connect', 'disconnect') and path.exists():
+        record = load(path)
+        if record.get('mode') == 'attached' and any(os.getenv(k) for k in (
+                'ALMA_BOT_ID', 'ALMA_THREAD_ID', 'ALMA_TURN_FILE')):
+            current, caller = current_dm()
+            if current != slug or record['binding'] != caller:
+                raise RuntimeError('wrong_private_bot')
     if action == 'disconnect':
         from . import hooks
         hooks.uninstall(slug)
         return {'status': 'disconnected'}
     if action in ('create', 'propose') and not isinstance(payload, dict):
         raise ValueError('invalid_answers')
-    return setup(path, slug, payload, action)
+    return setup(path, slug, payload, action, caller)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=['status', 'create', 'propose', 'connect', 'disconnect', 'turn'])
-    parser.add_argument('slug')
+    parser.add_argument('action', choices=['attach', 'status', 'create', 'propose', 'connect', 'disconnect', 'turn'])
+    parser.add_argument('slug', nargs='?')
     args = parser.parse_args()
     try:
-        data = None if args.action in ('status', 'connect', 'disconnect') else json.loads(sys.stdin.buffer.read(1048577))
+        data = None if args.action in ('attach', 'status', 'connect', 'disconnect') else json.loads(sys.stdin.buffer.read(1048577))
         print(json.dumps(run(args.action, args.slug, data), ensure_ascii=False))
     except subprocess.CalledProcessError as error:
         status = re.search(r'HTTP [0-9]{3}', str(error.stderr))

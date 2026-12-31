@@ -2,7 +2,21 @@
 
 小暖的人格、情绪和记忆规则独立于执行工具。项目本身不提供模型或计费，模型与配额由 Hermes、Alma、Codex、Claude、DSH 等执行工具提供。更换工具时，身份、固定人格和记忆规则保持一致；具体工具调用与私人状态访问取决于接入方式和管理员授权。
 
-## 在 Alma 里对话创建 Bot
+## 已经在 Alma 手动创建了 Bot？
+
+打开**你与目标 Bot 的一对一私聊**，发送下面这段话。可以直接使用已有 Bot，也可以先在 Alma「机器人 → 管理 → 新建机器人」中自行设置职责、SOUL 和记忆。
+
+> 请从 https://github.com/Wcof/xiaonuan 获取项目，按根目录 SKILL.md 的「已有 Bot 接入」给你自己接入小暖。保留现有名字、职责、SOUL 和记忆，不创建新 Bot。我同意合并注册本地全局情绪钩子，只处理当前私聊。
+
+**接入效果**：角色、称呼、表达风格与记忆继续由 Alma 管理。处理器只追加本轮情绪与语气建议，数值演算沿用中性模板的 OCEAN 基准，不从文字推测参数，不复制人格或记忆。不会改名，也不会接管 Hermes 私人档案。全局钩子会收到系统提示，先过滤线程，再核验 Bot 身份。仅适用于本人独占的 Alma 自定义 Bot。
+
+首次接入由 Bot 在已构建的仓库中运行 `python3 -m alma_integration.bot attach`。无需填写 ID。必须使用 Alma 注入身份的原生私聊终端，普通外部终端、默认 Alma、群聊或身份不匹配时拒绝接入。若出现工具审批，请核对命令。不要手工设置身份变量。
+
+- **验证**：看到 `mode: attached` 和 `hook_registered: true` 后再发普通私聊。让 Bot 用 `python3 -m alma_integration.bot status` 检查 `turns` 是否增长。接入前的消息不会回填。
+- **停用与恢复**：在同一私聊让 Bot 运行 `python3 -m alma_integration.bot disconnect`。只移除该 Bot 的钩子项，保留数值状态。再次运行 `attach` 可恢复，不会重复注册或清空进度。
+- **同名冲突**：已有小暖创建记录、旧 Bot 被替换或私聊 ID 改变时，不会自动接管。不要删除记录或新建同名 Bot 来绕过核对。
+
+## 还没有 Bot？在 Alma 里对话创建
 
 在自己的 Alma 私聊里发送下面这句话。可以直接带上名字、性格和角色，也可以等 Alma 问你。
 
@@ -62,7 +76,7 @@ python3 -m xiaonuan_adapters chat "$XIAONUAN_HOME" codex
 | 入口 | 用途 |
 | --- | --- |
 | `xiaonuan_core/` | 人格与 PAD 演算、档案锁与事务、记忆修订与来源、每日反思、生活和语义总结 |
-| `alma_integration/bot.py`、`hooks.py` | Alma Bot 提议、绑定核对与私聊回复前注入 |
+| `alma_integration/bot.py`、`hooks.py` | Alma 手动 Bot 接入、新建提议、绑定核对与私聊回复前注入 |
 | `xiaonuan_adapters/` / `alma_integration/__main__.py` | 前台适配器 v1、本人独占交互终端与原 Alma 兼容命令 |
 | `drivers/https_reader.py` | 限定白名单的公开 HTTPS 文本读取驱动（不含模型接口） |
 | `mcp-server/src/core.ts` & `persona.ts` | 共享意图、PAD、需求、风险判断与人格配置校验 |
