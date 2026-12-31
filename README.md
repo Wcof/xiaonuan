@@ -8,13 +8,13 @@
 
 > 请从 https://github.com/Wcof/xiaonuan 获取项目，按根目录 SKILL.md 的「已有 Bot 接入」给你自己接入小暖。保留现有名字、职责、SOUL 和记忆，不创建新 Bot。我同意合并注册本地全局情绪钩子，只处理当前私聊。
 
-**接入效果**：角色、称呼、表达风格与记忆继续由 Alma 管理。处理器只追加本轮情绪与语气建议，数值演算沿用中性模板的 OCEAN 基准，不从文字推测参数，不复制人格或记忆。不会改名，也不会接管 Hermes 私人档案。全局钩子会收到系统提示，先过滤线程，再核验 Bot 身份。仅适用于本人独占的 Alma 自定义 Bot。
+**接入效果**：核心单人档案 `XIAONUAN_HOME`（默认 `~/.xiaonuan/personal`）是唯一真源，外部宿主（Alma、Hermes、Codex、Claude 等）全部可丢弃。主伙伴的角色、职责、外显 `SOUL.md`、永久 `MEMORY.md` 与每日笔记在运行期由 Alma 管理，钩子每轮经稳定启动器（`~/.xiaonuan/bin/alma-hook-runner.sh`）注入动态情绪与语气建议（不暴露核心 OCEAN 参数），并在超时预算内低开销单向收回（`pull`）变化到 `XIAONUAN_HOME/portable/`（带防误覆历史快照，且与核心周／月／年进阶提炼物理隔离）。你既可以在 Alma 客户端微调，也可以直接在核心侧优化后显式 `push --confirm` 下发。全局钩子先按线程和当前激活前台过滤，再核验 Bot 身份，仅适用于本人独占的主伙伴自定义 Bot。
 
-首次接入由 Bot 在已构建的仓库中运行 `python3 -m alma_integration.bot attach`。无需填写 ID。必须使用 Alma 注入身份的原生私聊终端，普通外部终端、默认 Alma、群聊或身份不匹配时拒绝接入。若出现工具审批，请核对命令。不要手工设置身份变量。
+首次接入由 Bot 在已构建的仓库中运行 `python3 -m alma_integration.bot attach`。无需填写 ID。必须使用 Alma 注入身份的原生私聊终端，普通外部终端、默认 Alma、群聊或身份不匹配时拒绝接入。若遇到旧版 `~/.xiaonuan/alma-bots/` 状态，先在本机终端运行 `python3 -m alma_integration.migrate "$HOME/.xiaonuan/personal" --slug <slug> --pull` 无损迁移（自动保留 `.bak` 备份）。不要手工设置身份变量。
 
-- **验证**：看到 `mode: attached` 和 `hook_registered: true` 后再发普通私聊。让 Bot 用 `python3 -m alma_integration.bot status` 检查 `turns` 是否增长。接入前的消息不会回填。
-- **停用与恢复**：在同一私聊让 Bot 运行 `python3 -m alma_integration.bot disconnect`。只移除该 Bot 的钩子项，保留数值状态。再次运行 `attach` 可恢复，不会重复注册或清空进度。
-- **同名冲突**：已有小暖创建记录、旧 Bot 被替换或私聊 ID 改变时，不会自动接管。不要删除记录或新建同名 Bot 来绕过核对。
+- **验证**：看到 `mode: attached` 和 `hook_registered: true` 后再发普通私聊。用 `python3 -m alma_integration.bot status` 检查 `turns` 增长且 `hook_health.last_error` 为空。接入前的消息不会回填。
+- **停用、同步与切换**：暂时停用钩子运行 `python3 -m alma_integration.bot disconnect`；彻底断开并准备换宿主时在本机终端运行 `python3 -m xiaonuan_adapters detach "$XIAONUAN_HOME" alma-bot`（自动先最后一次 `pull` 再卸载钩子，核心档案原样保留）；核心侧优化后写回 Alma 运行 `python3 -m xiaonuan_adapters push "$XIAONUAN_HOME" alma-bot --confirm`。
+- **同名冲突**：已有主伙伴绑定、旧 Bot 被替换或私聊 ID 改变时，不会自动接管。不要删除记录或新建同名 Bot 来绕过核对。
 
 ## 还没有 Bot？在 Alma 里对话创建
 
@@ -29,8 +29,8 @@
 Alma 会把缺失的人格信息和本地钩子的授权放在一起询问。创建只需本人确认一次：
 
 1. 在 Alma 左侧栏顶部找到「机器人（1 个新提案）」，点击同一行的「管理」，核对名字和标识后批准提案。
-2. 回到原对话说「已确认」，等 Alma 核对绑定并注册钩子后，进入新 Bot 私聊。
-3. **随时在 Alma 客户端微调三要素**：完成 `connect` 绑定后，以宿主三要素（职责、`SOUL.md`、记忆）为唯一真源。你可以在 Alma 客户端直接修改该 Bot 的职责、`SOUL.md`、记忆或显示名，绑定只认 Bot ID 与私聊线程，不会报错，也不会丢失已有情绪进度。尚未填写原生 `SOUL.md` 时由对话初始化人格兜底；一旦你在 Alma 保存自定义 `SOUL.md`，钩子自动停止重复注入初始人格文本，仅追加每轮动态情绪与语气建议（与 `attach` 一致）。
+2. 回到原对话说「已确认」，等 Alma 核对绑定并注册钩子后，进入新 Bot 私聊发一条普通消息，并用 `status` 核对 `turns` 增长与 `hook_health.last_error` 为空。
+3. **宿主与核心双向优化**：完成 `connect` 绑定后，你可以在 Alma 客户端自由修改职责、`SOUL.md`、记忆和每日笔记，钩子会自动单向收回（`pull`）到核心档案 `XIAONUAN_HOME/portable/` 并留档 `history/` 历史快照；也可以在核心侧优化 `portable/SOUL.md` 或 `MEMORY.md` 后，在本机终端运行 `python3 -m xiaonuan_adapters push "$XIAONUAN_HOME" alma-bot --confirm` 同步回 Alma（Alma CLI 不支持写入每日笔记，历史每日笔记完整保留在核心中）。若你在 Alma UI 拒绝了未绑定的提案，可用 `python3 -m alma_integration.bot reset-proposal xiaonuan` 清除草稿。
 
 默认标识为 `xiaonuan`。再次使用会先检查状态，同名冲突或创建结果不明时不会覆盖或重复提交。初始化从[中性模板](config/persona.example.json)开始，不导入维护者身份或 Hermes 记忆。
 
@@ -39,8 +39,8 @@ Alma 会把缺失的人格信息和本地钩子的授权放在一起询问。创
 真实聊天时，Alma 在模型回答前触发 `chat.system.transform`。本地处理器核对线程和 Bot 绑定，读取本轮文字，调用原有 OCEAN 和 PAD 算法，把人格、语气建议及风险提示追加到本轮系统提示。相同消息 ID 在最近 64 条内去重。情绪演算不需要模型调用 Bash。其他工作仍可使用 Alma 原生工具。
 
 - **使用条件**：本人独占的 Alma、已配置模型、Git、Python 3.9+、Node.js 18+、npm、POSIX Shell 和支持 Bot、线程查询与文件钩子的 Alma CLI。首次构建和安装按 [SKILL.md](SKILL.md) 进行，可能触发宿主审批。保留仓库位置和运行环境。无需 Hermes 或独立服务。
-- **隐私**：授权后合并写入 `~/.config/alma/hooks.json`。这是全局钩子，每次事件会启动本地进程并传入系统提示。处理器先过滤线程，不查询无关会话；仅在匹配的私聊读取末尾至多两条消息，从中提取用户文字。不要共享 Bot 或加入群聊。人格、称呼、绑定和情绪状态保存在 `~/.xiaonuan/alma-bots/`，不保存聊天原文。宿主和模型仍按自身设置处理内容。
-- **核验**：让 Alma 运行 `python3 -m alma_integration.bot status xiaonuan`。先确认 `ready` 和 `hook_registered: true`，再发两条私聊确认 `turns` 增加两次。计数表示本地演算已提交，不保证模型采纳或回复送达。关键词估计可能漏判，例如「旅行计划通过了，真的太开心啦」可能被判为任务。它不用于心理诊断。
+- **隐私**：授权后合并写入 `~/.config/alma/hooks.json` 并生成稳定启动器 `~/.xiaonuan/bin/alma-hook-runner.sh`（自动解析 `node`/`python3`/`alma`，不写死 nvm 版本号）。处理器先按线程与当前激活前台过滤，不查询无关会话；情绪轮次与便携中性文档（`SOUL.md`、`MEMORY.md`、`day_memory/`，含私有明文、权限 `0700/0600`）保存在 `XIAONUAN_HOME`，宿主侧绑定与非原文 `hook_health` 保存在 `~/.xiaonuan/adapters/alma-bot.json`，不记录聊天原文。宿主和模型仍按自身设置处理内容。
+- **核验与备份**：运行 `python3 -m alma_integration.bot status xiaonuan` 或 `python3 -m xiaonuan_adapters status "$XIAONUAN_HOME" alma-bot`，确认 `turns` 增长且 `hook_health.last_error` 为空。可用 `python3 -m xiaonuan_core.profile "$XIAONUAN_HOME" export <安全目录>` 一键导出含全量 SHA-256 的不可变备份，或用 `rollback` 恢复任意 `history/` 快照。
 - **停用**：让 Alma 运行 `python3 -m alma_integration.bot disconnect xiaonuan`，只移除该标识的钩子项。重新启用用 `connect`。尚未在 Alma 客户端填写原生 `SOUL.md` 时，移除钩子、命令失效或宿主跳过该事件会让宿主只使用默认人格；已在 Alma 客户端保存原生职责、`SOUL.md` 和记忆的 Bot 则继续保留三要素设定。老版要求模型运行 Bash 的 Bot 不会自动迁移，请勿叠加两种方式。
 
 ### 后续增加能力
@@ -61,24 +61,24 @@ printf '%s\n' '{"text":"请分析这个错误，每次都必须重新下载"}' |
 
 ## 换工具，保留同一份小暖档案
 
-已有 Hermes 私人档案可离线接管（`adopt`），在 Hermes 原生插件、Alma、Codex CLI、Claude Code 本地终端之间切换前台，延续原人格、互动计数、PAD 状态、记忆修订、回应偏好、日记和自述：
+核心单人档案 `XIAONUAN_HOME` 是唯一真源，外部宿主（Alma、Hermes、Codex、Claude 等）全部可随时丢弃与切换，延续本质、互动计数、PAD、外显 `SOUL.md`、永久 `MEMORY.md`、每日 `day_memory/`、周／月／年进阶提炼及生活自述：
 
 ```bash
 python3 -m xiaonuan_adapters list
-python3 -m xiaonuan_adapters check codex
+python3 -m xiaonuan_adapters detach "$XIAONUAN_HOME" alma-bot
 python3 -m xiaonuan_adapters switch "$XIAONUAN_HOME" codex
 python3 -m xiaonuan_adapters chat "$XIAONUAN_HOME" codex
 ```
 
-完整接管与独立后台见 [档案接管与切换](docs/portable-profile.md)，新工具声明与 JSON 转接协议见 [前台适配器 v1](docs/runtime-adapters.md)。每份档案同时仅允许一个前台和一个独立后台；切换前台不转移对外发信权限。
+完整接管、同步、回滚与备份见 [档案接管与切换](docs/portable-profile.md)，统一中间层契约与自定义转接见 [前台适配器与中间层契约](docs/runtime-adapters.md)。每份档案同时仅允许一个前台和一个独立后台；切换前台不转移对外发信权限。
 
 ## 当前入口与安装
 
 | 入口 | 用途 |
 | --- | --- |
-| `xiaonuan_core/` | 人格与 PAD 演算、档案锁与事务、记忆修订与来源、每日反思、生活和语义总结 |
-| `alma_integration/bot.py`、`hooks.py` | Alma 手动 Bot 接入、新建提议、绑定核对与私聊回复前注入 |
-| `xiaonuan_adapters/` / `alma_integration/__main__.py` | 前台适配器 v1、本人独占交互终端与原 Alma 兼容命令 |
+| `xiaonuan_core/` | 人格与 PAD 演算、档案锁与事务、`portable/` 中性文档层（含历史回滚与不可变导出）、记忆修订、每日反思、生活和语义总结 |
+| `alma_integration/` | Alma 主伙伴适配器（`alma-bot`）、稳定钩子启动器、`pull`/`push`/`detach`、老状态无损迁移与原终端兼容入口 |
+| `xiaonuan_adapters/` | 统一中间层契约（`list`/`check`/`switch`/`chat`/`pull`/`push`/`detach`/`status`）与本人独占交互终端 |
 | `drivers/https_reader.py` | 限定白名单的公开 HTTPS 文本读取驱动（不含模型接口） |
 | `mcp-server/src/core.ts` & `persona.ts` | 共享意图、PAD、需求、风险判断与人格配置校验 |
 | `mcp-server/dist/index.js` | 标准输入／输出 MCP 服务（含 Markdown 7/4/12 时间层滚动聚合与 Topic 读写） |

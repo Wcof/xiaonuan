@@ -46,14 +46,12 @@ export function rewriteResponse(
     if (intensity < 0.2) {
         const phrases = WARM_PHRASES[personaTone] || WARM_PHRASES.default;
         const phrase = phrases[Math.floor(Math.random() * phrases.length)];
-        return (originalResponse.startsWith(phrase) || originalResponse.startsWith('好的')) ? originalResponse : `${phrase}，${originalResponse}`;
+        const sep = originalResponse.startsWith('```') ? '：\n\n' : '，';
+        return (originalResponse.startsWith(phrase) || originalResponse.startsWith('好的')) ? originalResponse : `${phrase}${sep}${originalResponse}`;
     }
     if (!wrapper) return originalResponse;
     if (preserveTechnical || hasCodeBlocks) {
-        const codeBlocks: string[] = [];
-        const masked = originalResponse.replace(/```[\s\S]*?```/g, m => `__CODE_BLOCK_${codeBlocks.push(m) - 1}__`);
-        const wrapped = intensity > 0.7 ? `[${personaName}] ${wrapper}\n\n${masked}` : `${masked}\n\n[${personaName}] ${wrapper}`;
-        return codeBlocks.reduce((acc, block, i) => acc.replace(`__CODE_BLOCK_${i}__`, block), wrapped);
+        return intensity > 0.7 ? `[${personaName}] ${wrapper}\n\n${originalResponse}` : `${originalResponse}\n\n[${personaName}] ${wrapper}`;
     }
     const cut = Math.floor(originalResponse.length * (1 - intensity));
     return `${originalResponse.slice(0, cut)}\n\n[${personaName}] ${wrapper} ${originalResponse.slice(cut)}`;

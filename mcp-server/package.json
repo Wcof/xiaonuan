@@ -6,7 +6,7 @@
   "main": "dist/index.js",
   "bin": { "mcp-server-xiaonuan": "./dist/index.js" },
   "scripts": {
-    "dev": "tsc --watch",
+    "dev": "tsc && node dist/index.js",
     "build": "tsc",
     "build:core": "tsc -p tsconfig.core.json",
     "test:core": "python3 ../tests/core_check.py",

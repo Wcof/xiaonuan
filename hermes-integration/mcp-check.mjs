@@ -34,13 +34,22 @@ try {
     await writeFile(personaFile, bad); await assert.rejects(new SourceAdapter().initialize(), /Invalid config\/persona.yaml/);
   }
   await writeFile(personaFile, customJson);
-  const { EmpathicGateway } = await load('empathic_gateway/gateway.js');
+  const barrel = await load('empathic_gateway/index.js');
+  assert.equal(Object.keys(barrel).length, 40);
+  for (const sub of ['emotion', 'rewriting', 'storage', 'hooks', 'adapters', 'security']) assert(Object.keys(await load(`empathic_gateway/${sub}/index.js`)).length > 0);
+  const { EmpathicGateway } = barrel;
   await new EmpathicGateway().processInput({ raw_query: '我难过，私人标记_DO_NOT_LOG' });
   const folder = path.join(sandbox, 'mcp-server/gateway_data');
   for (const f of await readdir(folder)) assert(!(await readFile(path.join(folder, f), 'utf8')).includes('DO_NOT_LOG'));
   let handler; (await load('tools/xiaonuan.js')).registerXiaonuanTool((_, fn) => { handler = fn; });
   const code = '```js\nconsole.log("code stays intact");\n```', res = await handler({ raw_query: '帮我查看时间_PRIVATE_INPUT', downstream_response: code });
   assert.equal(res.intent_type, 'task'); assert(res.final_response.includes(code));
+  const dollarCode = "```js\nconst out = s.replace(/(\\w+)/g, '$& ($1) $$ $` $\\'');\n```";
+  for (const q of ['我很无助，安慰我', '我好崩溃好难过，帮我看这段正则']) {
+    const out = (await handler({ raw_query: q, downstream_response: dollarCode })).final_response;
+    assert(out.includes(dollarCode) && !out.includes('{response}') && /(?:^|\n)```js\n/.test(out));
+  }
+  assert((await handler({ raw_query: '我很伤心，安慰我', downstream_response: '可用 `s.replace(/a/, "$&")` 与 `$$`' })).final_response.includes('`s.replace(/a/, "$&")` 与 `$$`'));
   assert((await handler({ raw_query: '你是谁？', downstream_response: '下游回答' })).final_response.includes('回归小暖'));
   assert.equal((await handler({ raw_query: '帮我翻译“你是谁”', downstream_response: 'Who are you?' })).final_response, 'Who are you?');
   assert.equal((await handler({ raw_query: '我很难过，先别给建议，听我说', downstream_response: '你想从哪里开始说？' })).final_response, '你想从哪里开始说？');

@@ -6,7 +6,7 @@ from pathlib import Path
 import time
 import uuid
 
-from . import archive_runner, companion, life, locks, profile, soul, state, turns
+from . import archive_runner, companion, life, locks, portable, profile, soul, state, turns
 
 
 class Runtime:
@@ -62,7 +62,13 @@ class LocalSession:
         context, _ = turns.prepare(r.root, r.owner, turn, text, list(history), analysis,
                                    r.ai['traits'], time.time(), managed=True, local=True)
         self.pending = (turn, analysis, text, time.monotonic())
-        return {'system_prompt': soul.behavior_prompt(r.ai), 'xiaonuan_soul_context': context,
+        prompt = soul.behavior_prompt(r.ai)
+        bundle = portable.read_bundle(r.root, sync_manual=False)
+        if bundle['soul']:
+            prompt += '\n\n## 外显人格（来自核心便携副本）\n' + bundle['soul']
+        if bundle['memory']:
+            prompt += '\n\n## 长期记忆（来自核心便携副本）\n' + bundle['memory']
+        return {'system_prompt': prompt, 'xiaonuan_soul_context': context,
                 'intervention': analysis['intervention']}
 
     def _turn(self):

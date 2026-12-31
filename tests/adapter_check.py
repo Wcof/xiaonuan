@@ -4,9 +4,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
-from xiaonuan_adapters import catalog, chat, transport
+from xiaonuan_adapters import catalog, chat, sync, transport
 from xiaonuan_adapters.__main__ import main
-from xiaonuan_core import profile, state
+from xiaonuan_core import portable, profile, state
 from xiaonuan_core.runtime import LocalSession
 
 SCRATCH = ROOT / '.tmp/soul-regression'; SCRATCH.mkdir(parents=True, exist_ok=True)
@@ -54,8 +54,11 @@ class Adapters(unittest.TestCase):
         self.assertEqual(profile.load(self.home)['adapter'], 'demo')
 
     def test_builtins(self):
-        self.init(); self.assertTrue({'hermes', 'alma', 'claude', 'codex'} <= set(catalog.names()))
+        self.init(); self.assertTrue({'hermes', 'alma', 'alma-bot', 'claude', 'codex'} <= set(catalog.names()))
         with self.assertRaises(ValueError): catalog.load('hermes').argv()
+        with self.assertRaises(ValueError): catalog.load('alma-bot').argv()
+        with self.assertRaises(RuntimeError): sync.pull(self.home, 'codex')
+        with self.assertRaises(PermissionError): sync.push(self.home, 'alma-bot', confirm=False)
         for name in ('codex', 'claude', 'alma'):
             ad = catalog.load(name); profile.configure(self.home, 'switch', name)
             with LocalSession(self.home, name) as sess:
@@ -97,6 +100,16 @@ class Adapters(unittest.TestCase):
                 with patch('subprocess.run', side_effect=fake), self.assertRaises((OSError, ValueError, subprocess.SubprocessError)):
                     chat.run_turn(sess, ad, '私密测试', history)
                 self.assertEqual((seen, history, sess.pending, self.state.read_bytes()), ([sys.executable], [], None, before))
+
+
+    def test_terminal_reads_portable_mirror_when_present(self):
+        self.init()
+        portable.pull_write(self.home, source='alma-bot', soul='# 外显灵魂\n首席秘书', memory='# 永久记忆\n结论先行')
+        with LocalSession(self.home, 'alma') as sess:
+            plan = sess.prepare('今天安排如何？')
+            self.assertIn('首席秘书', plan['system_prompt'])
+            self.assertIn('结论先行', plan['system_prompt'])
+            sess.cancel()
 
 
 if __name__ == '__main__': unittest.main()

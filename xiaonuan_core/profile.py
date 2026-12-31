@@ -2,7 +2,7 @@
 import argparse, hashlib, json, re, subprocess, sys
 from contextlib import contextmanager
 from pathlib import Path
-from . import life, locks, soul, state
+from . import life, locks, portable, soul, state
 
 FILE, LOCAL_OWNER = 'xiaonuan-profile.json', hashlib.sha256(b'cli:local-owner').hexdigest()[:24]
 
@@ -18,10 +18,10 @@ def adapter_name(name):
 
 def validate_layout(root, owner):
     if not isinstance(owner, str) or not re.fullmatch('[a-f0-9]{24}', owner): raise ValueError('invalid_profile_owner')
-    if any((root / n).is_symlink() for n in ('soul_variable', 'soul_logs', 'soul_configuration', 'life', 'life/state.json', 'life.json')): raise ValueError('invalid_profile_link')
+    if any((root / n).is_symlink() for n in ('soul_variable', 'soul_logs', 'soul_configuration', 'life', 'life/state.json', 'life.json', 'portable', 'portable/manifest.json', 'portable/day_memory', 'portable/history')): raise ValueError('invalid_profile_link')
     files = list((root / 'soul_variable').glob('*.json'))
     if files != [root / 'soul_variable' / f'{owner}.json']: raise ValueError('expected_one_existing_identity')
-    state.read(files[0]); world = life.LifeStore(root).read()
+    state.read(files[0]); portable.verify(root); world = life.LifeStore(root).read()
     if world.get('owner') != owner and (world.get('owner') is not None or world['active'] or any(world[k] for k in life.LIMITS)): raise ValueError('life_owner_mismatch')
     if (root / 'life.json').exists():
         cfg = life.configuration(checked_json(root / 'life.json'))
@@ -71,8 +71,21 @@ def main():
     for op in ('init', 'adopt', 'switch'):
         c = sub.add_parser(op); c.add_argument('--adapter', required=True)
         if op == 'adopt': c.add_argument('--owner', required=True); c.add_argument('--persona', type=Path, required=True)
+    exp = sub.add_parser('export'); exp.add_argument('destination', type=Path)
+    hist = sub.add_parser('history'); hist.add_argument('kind', choices=['soul', 'memory', 'day_memory']); hist.add_argument('--day')
+    rb = sub.add_parser('rollback'); rb.add_argument('kind', choices=['soul', 'memory', 'day_memory']); rb.add_argument('snapshot_id'); rb.add_argument('--day')
     a = p.parse_args()
-    try: configure(a.root, a.operation, a.adapter, owner=getattr(a, 'owner', None), persona=getattr(a, 'persona', None))
+    try:
+        if a.operation == 'export':
+            print(json.dumps(portable.export_profile(a.root, a.destination), ensure_ascii=False, indent=2)); return
+        if a.operation == 'history':
+            load(a.root)
+            print(json.dumps(portable.list_history(a.root, a.kind, day=a.day), ensure_ascii=False, indent=2)); return
+        if a.operation == 'rollback':
+            with claim(a.root):
+                load(a.root)
+                print(json.dumps(portable.rollback(a.root, a.kind, a.snapshot_id, day=a.day), ensure_ascii=False, indent=2)); return
+        configure(a.root, a.operation, a.adapter, owner=getattr(a, 'owner', None), persona=getattr(a, 'persona', None))
     except (ValueError, KeyError, TypeError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
         sys.exit('Profile unavailable: ' + (str(exc) if type(exc) in (ValueError, RuntimeError) and re.fullmatch('[a-z_]+', str(exc)) else type(exc).__name__))
     print('Profile ready. No services started.')

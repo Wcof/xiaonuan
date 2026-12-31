@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from portable import acquire_lock, default_home
 
 CORE_FILES = ('__init__.py', '__main__.py', 'analyze.mjs', 'soul.py', 'memory.py', 'archive.py', 'semantic.py', 'state.py', 'legacy.py',
-              'locks.py', 'companion.py', 'life.py', 'outbox.py', 'archive_runner.py', 'identity.mjs', 'profile.py', 'turns.py', 'growth.py', 'runtime.py', 'worker.py')
+              'locks.py', 'companion.py', 'life.py', 'outbox.py', 'archive_runner.py', 'identity.mjs', 'portable.py', 'profile.py', 'turns.py', 'growth.py', 'runtime.py', 'worker.py')
 INTEGRATION_FILES = ('__init__.py', 'adapter.json', 'companion.py', 'life.py', 'outbox.py', 'life-admin.py', 'host-check.py', 'analyze.mjs',
                      'maintenance.py', 'identity_binding.py', 'identity-admin.py', 'portable.py', 'coding.py', 'archive_runner.py', 'memory-admin.py')
 systemd_quote = lambda v: json.dumps(str(v), ensure_ascii=False).replace('%', '%%')

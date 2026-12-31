@@ -35,8 +35,12 @@ async function initialize() {
 }
 
 const isIdentityQuestion = (q: string) => /^\s*(?:请)?(?:你是谁(?:啊|呢)?|你叫什么(?:名字)?|自我介绍(?:一下)?|介绍一下你(?:自己)?|你是什么|你是做什么的|你是干嘛的)[？?。！!\s]*$/.test(q);
-const applyToneTemplate = (resp: string, tone: string, need?: ResponseNeed | null) =>
-    (need && need !== 'comfort') ? resp : ((toneTemplates?.[tone] || toneTemplates?.default)?.replace('{response}', resp) ?? resp);
+const applyToneTemplate = (resp: string, tone: string, need?: ResponseNeed | null) => {
+    if (need && need !== 'comfort') return resp;
+    const tpl = toneTemplates?.[tone] || toneTemplates?.default;
+    if (!tpl) return resp;
+    return tpl.replace('{response}', (_m, offset: number) => (offset > 0 && tpl[offset - 1] !== '\n' && resp.startsWith('```') ? `\n\n${resp}` : resp));
+};
 
 async function ensureDirectories() {
     for (const sub of [['memory', 'memory_day'], ['memory', 'memory_week'], ['memory', 'memory_month'], ['memory', 'memory_year'],

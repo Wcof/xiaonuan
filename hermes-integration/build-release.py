@@ -18,8 +18,8 @@ def build():
     persona['master'] = json.loads((ROOT / 'config/persona.example.json').read_text(encoding='utf-8'))['master']
     files = {f'hermes-integration/{n}': (ROOT / 'hermes-integration' / n).read_bytes() for n in MODULES}
     files['drivers/https_reader.py'] = (ROOT / 'drivers/https_reader.py').read_bytes()
-    for n in ('__init__.py', '__main__.py'): files['alma_integration/' + n] = (ROOT / 'alma_integration' / n).read_bytes()
-    for n in ('__init__.py', '__main__.py', 'catalog.py', 'transport.py', 'chat.py'): files['xiaonuan_adapters/' + n] = (ROOT / 'xiaonuan_adapters' / n).read_bytes()
+    for n in ('__init__.py', '__main__.py', 'adapter.json', 'adapter.py', 'bot.py', 'hooks.py', 'migrate.py'): files['alma_integration/' + n] = (ROOT / 'alma_integration' / n).read_bytes()
+    for n in ('__init__.py', '__main__.py', 'catalog.py', 'transport.py', 'chat.py', 'sync.py'): files['xiaonuan_adapters/' + n] = (ROOT / 'xiaonuan_adapters' / n).read_bytes()
     for n in CORE_FILES: files[f'xiaonuan_core/{n}'] = (ROOT / 'xiaonuan_core' / n).read_bytes()
     for p in [*sorted((ROOT / 'xiaonuan_adapters/specs').glob('*.json')), *sorted((ROOT / 'mcp-server/dist').rglob('*.js')), *sorted((ROOT / 'hermes-integration/skills/xiaonuan-mail').rglob('*'))]:
         if p.is_file() or p.is_symlink():
