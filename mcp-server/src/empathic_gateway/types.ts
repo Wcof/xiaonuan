@@ -1,19 +1,10 @@
-export interface PADVector {
-    pleasure: number;
-    arousal: number;
-    dominance: number;
-}
-
+export interface PADVector { pleasure: number; arousal: number; dominance: number; }
 export type IntentType = 'emotion' | 'task' | 'mixed';
 export type ResponseNeed = 'listen' | 'comfort' | 'advice' | 'action' | 'auto';
 
 export interface GatewayInput {
     raw_query: string;
-    context_meta?: {
-        user_id?: string;
-        timestamp?: number;
-        session_id?: string;
-    };
+    context_meta?: { user_id?: string; timestamp?: number; session_id?: string };
 }
 
 export interface GatewayMeta {
@@ -31,21 +22,13 @@ export interface GatewayMeta {
     response_need?: ResponseNeed | null;
 }
 
-export interface DownstreamOutput {
-    raw_query: string;
-    meta: GatewayMeta;
-}
-
+export interface DownstreamOutput { raw_query: string; meta: GatewayMeta; }
 export interface UserFacingOutput {
     final_response: string;
     intervention_type: 'none' | 'emotional_support' | 'safety_protocol';
     memory_saved: boolean;
 }
-
-export interface GatewayOutput {
-    downstream: DownstreamOutput;
-    user_facing: UserFacingOutput;
-}
+export interface GatewayOutput { downstream: DownstreamOutput; user_facing: UserFacingOutput; }
 
 export interface MemoryCandidate {
     id?: number;
